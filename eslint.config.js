@@ -1,4 +1,57 @@
 // eslint.config.js
+function findInlineScriptBlocks(text) {
+  const lowerText = text.toLowerCase();
+  const blocks = [];
+  let searchIndex = 0;
+
+  while (searchIndex < text.length) {
+    const openingIndex = lowerText.indexOf("<script", searchIndex);
+    if (openingIndex === -1) break;
+
+    const openingNameEnd = openingIndex + "<script".length;
+    const openingBoundary = lowerText[openingNameEnd];
+    if (
+      openingBoundary !== undefined &&
+      openingBoundary !== ">" &&
+      openingBoundary !== "/" &&
+      !/\s/.test(openingBoundary)
+    ) {
+      searchIndex = openingNameEnd;
+      continue;
+    }
+
+    const openingTagEnd = text.indexOf(">", openingNameEnd);
+    if (openingTagEnd === -1) break;
+
+    const codeStartIndex = openingTagEnd + 1;
+    const closingIndex = lowerText.indexOf("</script", codeStartIndex);
+    if (closingIndex === -1) break;
+
+    const closingNameEnd = closingIndex + "</script".length;
+    const closingBoundary = lowerText[closingNameEnd];
+    if (
+      closingBoundary !== undefined &&
+      closingBoundary !== ">" &&
+      closingBoundary !== "/" &&
+      !/\s/.test(closingBoundary)
+    ) {
+      searchIndex = closingNameEnd;
+      continue;
+    }
+
+    const closingTagEnd = text.indexOf(">", closingNameEnd);
+    if (closingTagEnd === -1) break;
+
+    blocks.push({
+      text: text.slice(codeStartIndex, closingIndex),
+      codeStartIndex,
+    });
+    searchIndex = closingTagEnd + 1;
+  }
+
+  return blocks;
+}
+
 const inlineScriptProcessor = {
   meta: {
     name: "inline-script-processor",
@@ -6,18 +59,11 @@ const inlineScriptProcessor = {
   },
   preprocess(text) {
     const blocks = [];
-    const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
-    let match;
-
-    while ((match = scriptRegex.exec(text)) !== null) {
-      const fullMatch = match[0];
-      const code = match[1];
-      const scriptTagEnd = fullMatch.indexOf(">") + 1;
-      const codeStartIndex = match.index + scriptTagEnd;
-      const startLine = text.slice(0, codeStartIndex).split("\n").length;
+    for (const block of findInlineScriptBlocks(text)) {
+      const startLine = text.slice(0, block.codeStartIndex).split("\n").length;
 
       blocks.push({
-        text: code,
+        text: block.text,
         filename: `inline-script-${blocks.length + 1}.js`,
         mapLine(line) {
           return line + startLine - 1;
