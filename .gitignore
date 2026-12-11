@@ -1,0 +1,39 @@
+#  Archivos temporales y respaldos de editores
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+*.temp
+*.orig
+*.rej
+.sublime-workspace
+.sublime-project
+
+# Archivos del sistema operativo
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Reportes, capturas y artefactos temporales de pruebas
+test-results/
+playwright-report/
+coverage/
+*.log
+*.trace.zip
+
+# Dependencias opcionales de herramientas de lint/formato local (no requeridas en runtime)
+node_modules/
+.eslintcache
+.prettiercache
+
+# Paquetes o archivos comprimidos locales de distribución
+*.zip
+*.tar.gz
+dist/
+release/

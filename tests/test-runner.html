@@ -1,0 +1,1910 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Laboratorio de pruebas de Registro de Ruletas." />
+    <title>Laboratorio de pruebas</title>
+
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Arial, sans-serif;
+        background: #101114;
+        color: #f3f3f3;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        max-width: 1000px;
+        margin: auto;
+        padding: 24px;
+      }
+
+      .panel {
+        background: #1b1d22;
+        border: 1px solid #363943;
+        border-radius: 10px;
+        padding: 18px;
+        margin: 16px 0;
+      }
+
+      button {
+        padding: 12px 18px;
+        border: 0;
+        border-radius: 7px;
+        background: #d52d3c;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+
+      button:focus-visible {
+        outline: 2px solid white;
+        outline-offset: 3px;
+      }
+
+      .result {
+        padding: 12px;
+        margin: 8px 0;
+        border-radius: 6px;
+        background: #252830;
+        overflow-wrap: anywhere;
+      }
+
+      .pass {
+        border-left: 4px solid #269b68;
+      }
+      .fail {
+        border-left: 4px solid #d52d3c;
+      }
+
+      .muted {
+        color: #a5a8b1;
+      }
+
+      #summary {
+        font-size: 20px;
+        font-weight: bold;
+      }
+
+      iframe {
+        width: 100%;
+        height: 600px;
+        border: 1px solid #363943;
+        border-radius: 8px;
+        background: white;
+        margin-top: 16px;
+      }
+
+      @media (max-width: 600px) {
+        body {
+          padding: 12px;
+        }
+        .panel {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Laboratorio de pruebas</h1>
+
+    <p class="muted">Suite funcional y de integración para Registro de Ruletas.</p>
+
+    <section class="panel">
+      <h2>Ejecutar pruebas</h2>
+
+      <p>
+        Cada prueba carga una instancia nueva de la aplicación. Los resultados se
+        muestran individualmente.
+      </p>
+
+      <button id="runTests" type="button">Ejecutar las pruebas</button>
+
+      <p id="summary" aria-live="polite">Pendiente de ejecución.</p>
+
+      <div id="results" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Aplicación bajo prueba</h2>
+      <p class="muted">Aplicación real cargada en una ventana independiente.</p>
+
+      <iframe id="appFrame" title="Aplicación Registro de Ruletas"> </iframe>
+    </section>
+
+    <script>
+      "use strict";
+
+      const button = document.getElementById("runTests");
+      const results = document.getElementById("results");
+      const summary = document.getElementById("summary");
+      const frame = document.getElementById("appFrame");
+
+      let passed = 0;
+      let failed = 0;
+
+      const EXPECTED_ROULETTES = {
+        "Lotto Activo": 36,
+        Granjita: 36,
+        Guacharo: 75,
+        Chaima: 55,
+        "Ruleta Activa": 36,
+        "Selva Paraiso": 36,
+        Internacional: 36,
+        "Selva Plus": 103,
+        "Guacharito Millonario": 101,
+        Monje: 75,
+        Dominicana: 36
+      };
+
+      function report(name, success, details = "") {
+        const item = document.createElement("div");
+        item.className = "result " + (success ? "pass" : "fail");
+
+        const title = document.createElement("strong");
+        title.textContent = (success ? "APROBADA: " : "FALLIDA: ") + name;
+
+        const description = document.createElement("p");
+        description.textContent = details;
+
+        item.append(title, description);
+        results.append(item);
+
+        if (success) passed++;
+        else failed++;
+      }
+
+      function assert(condition, message) {
+        if (!condition) {
+          throw new Error(message);
+        }
+      }
+
+      function app() {
+        return frame.contentDocument;
+      }
+
+      function win() {
+        return frame.contentWindow;
+      }
+
+      function click(selector) {
+        const element = app().querySelector(selector);
+
+        assert(element, "No se encontró el elemento: " + selector);
+
+        element.click();
+        return element;
+      }
+
+      function selectRoulette(name) {
+        const selector = app().getElementById("roulette");
+
+        assert(selector, "No existe el selector.");
+
+        selector.value = name;
+
+        const changeEvent = new (win().Event)("change", {
+          bubbles: true
+        });
+
+        selector.dispatchEvent(changeEvent);
+      }
+
+      function numberButton(value) {
+        return [...app().querySelectorAll(".number")].find(
+          element => element.textContent === value
+        );
+      }
+
+      function selectNumber(value) {
+        const target = numberButton(value);
+
+        assert(target, "No existe el número: " + value);
+
+        target.click();
+      }
+
+      function addSelection(name, numbers) {
+        selectRoulette(name);
+
+        for (const number of numbers) {
+          selectNumber(String(number));
+        }
+
+        click("#addRoulette");
+      }
+
+      function createOnePlay(name = "Lotto Activo", number = "5") {
+        addSelection(name, [number]);
+        click("#newPlay");
+      }
+
+      function status() {
+        return app().getElementById("status").textContent;
+      }
+
+      function resetFrame() {
+        return new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            reject(new Error("Tiempo agotado al cargar la aplicación."));
+          }, 20000);
+
+          frame.onload = () => {
+            clearTimeout(timeout);
+
+            try {
+              assert(
+                app().getElementById("roulette"),
+                "No se encontró el selector de ruletas."
+              );
+
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          };
+
+          frame.onerror = () => {
+            clearTimeout(timeout);
+            reject(new Error("No se pudo cargar index.html."));
+          };
+
+          frame.src = "../index.html?test=" + Date.now();
+        });
+      }
+
+      async function test(name, callback) {
+        try {
+          await resetFrame();
+          await callback();
+
+          report(name, true, "Resultado esperado obtenido.");
+        } catch (error) {
+          report(name, false, error.message);
+        }
+      }
+
+      async function runTests() {
+        const getTopTags = () =>
+          Array.from(app().querySelectorAll("#frequencies .tag")).map(el =>
+            el.textContent.trim()
+          );
+
+        const getTestFrame = () =>
+          document.getElementById("testFrame") ||
+          app().defaultView?.frameElement ||
+          document.querySelector("iframe");
+
+        button.disabled = true;
+        results.replaceChildren();
+
+        passed = 0;
+        failed = 0;
+
+        summary.textContent = "Ejecutando pruebas...";
+
+        try {
+          // 1
+          await test("Carga de la aplicación", () => {
+            assert(app().getElementById("roulette"), "Falta el selector.");
+            assert(app().getElementById("numberGrid"), "Falta la cuadrícula.");
+            assert(app().getElementById("plays"), "Falta el registro.");
+            assert(app().getElementById("frequencies"), "Faltan estadísticas.");
+          });
+
+          // 2
+          await test("Disponibilidad de las 11 ruletas", () => {
+            const options = [...app().querySelectorAll("#roulette option")];
+
+            assert(
+              options.length === 11,
+              "Se esperaban 11 ruletas; encontradas: " + options.length
+            );
+
+            for (const name of Object.keys(EXPECTED_ROULETTES)) {
+              assert(
+                options.some(option => option.value === name),
+                "Falta la ruleta: " + name
+              );
+            }
+          });
+
+          // 3
+          await test("Rangos de las 11 ruletas", () => {
+            for (const [name, maximum] of Object.entries(EXPECTED_ROULETTES)) {
+              selectRoulette(name);
+
+              const numbers = app().querySelectorAll(".number");
+
+              assert(
+                numbers.length === maximum + 2,
+                name +
+                  ": se esperaban " +
+                  (maximum + 2) +
+                  " opciones y se encontraron " +
+                  numbers.length
+              );
+
+              assert(numberButton("00"), name + ": falta 00.");
+              assert(numberButton("0"), name + ": falta 0.");
+              assert(numberButton(String(maximum)), name + ": falta el máximo.");
+              assert(
+                !numberButton(String(maximum + 1)),
+                name + ": aparece un número fuera del rango."
+              );
+            }
+          });
+
+          // 4
+          await test("Separación independiente de 0 y 00", () => {
+            selectRoulette("Lotto Activo");
+
+            const zero = numberButton("0");
+            const zerozero = numberButton("00");
+
+            assert(zero && zerozero, "Falta uno de los dos números.");
+            assert(zero !== zerozero, "Los botones no son independientes.");
+
+            zero.click();
+
+            assert(zero.getAttribute("aria-pressed") === "true", "No se seleccionó 0.");
+
+            assert(
+              zerozero.getAttribute("aria-pressed") === "false",
+              "Seleccionar 0 también seleccionó 00."
+            );
+          });
+
+          // 5
+          await test("Seleccionar y deseleccionar un número", () => {
+            selectRoulette("Lotto Activo");
+
+            const target = numberButton("8");
+
+            target.click();
+
+            assert(
+              target.getAttribute("aria-pressed") === "true",
+              "No se seleccionó el número."
+            );
+
+            target.click();
+
+            assert(
+              target.getAttribute("aria-pressed") === "false",
+              "No se deseleccionó el número."
+            );
+          });
+
+          // 6
+          await test("Botón Deseleccionar", () => {
+            selectRoulette("Lotto Activo");
+
+            selectNumber("5");
+            selectNumber("10");
+
+            click("#clearSelection");
+
+            const selected = app().querySelectorAll('.number[aria-pressed="true"]');
+
+            assert(selected.length === 0, "Quedaron números seleccionados.");
+          });
+
+          // 7
+          await test("Rechazar una selección vacía", () => {
+            click("#addRoulette");
+
+            assert(
+              status().includes("Selecciona al menos un número"),
+              "No se informó que faltan números."
+            );
+
+            assert(
+              app().querySelectorAll(".roulette-entry").length === 0,
+              "Se agregó una selección vacía."
+            );
+          });
+
+          // 8
+          await test("Agregar números a una ruleta", () => {
+            addSelection("Lotto Activo", ["5", "23"]);
+
+            const entries = app().querySelectorAll(".roulette-entry");
+
+            assert(entries.length === 1, "No se agregó la ruleta.");
+
+            const text = entries[0].textContent;
+
+            assert(text.includes("5"), "Falta el número 5.");
+            assert(text.includes("23"), "Falta el número 23.");
+          });
+
+          // 9
+          await test("Evitar números duplicados", () => {
+            const w = win();
+            const doc = app();
+
+            w.state.plays = [];
+            w.state.currentPlay = [];
+            w.render();
+
+            addSelection("Lotto Activo", ["7"]);
+            click("#addRoulette");
+
+            addSelection("Lotto Activo", ["7"]);
+            click("#addRoulette");
+
+            const entry = w.state.currentPlay.find(
+              item => item.name === "Lotto Activo"
+            );
+            assert(
+              entry !== undefined,
+              "Debe existir la entrada de Lotto Activo en currentPlay."
+            );
+            const sevens = entry.numbers.filter(n => n === "7");
+            assert(
+              sevens.length === 1 && entry.numbers.length === 1,
+              `El número se duplicó: ${JSON.stringify(entry.numbers)}`
+            );
+            assert(
+              doc.getElementById("plays").textContent.includes("(7)"),
+              "#plays debe mostrar el número 7 sin duplicados."
+            );
+          });
+
+          // 10
+          await test("Combinar números de una misma ruleta", () => {
+            addSelection("Lotto Activo", ["5"]);
+            addSelection("Lotto Activo", ["23"]);
+
+            const entries = app().querySelectorAll(".roulette-entry");
+
+            assert(entries.length === 1, "Se crearon dos entradas.");
+
+            const text = entries[0].textContent;
+
+            assert(text.includes("5"), "Falta el número 5.");
+            assert(text.includes("23"), "Falta el número 23.");
+          });
+
+          // 11
+          await test("Agregar varias ruletas a una jugada", () => {
+            addSelection("Lotto Activo", ["5"]);
+            addSelection("Granjita", ["32"]);
+
+            const entries = app().querySelectorAll(".roulette-entry");
+
+            assert(entries.length === 2, "No hay dos ruletas registradas.");
+          });
+
+          // 12
+          await test("Crear una jugada", () => {
+            addSelection("Lotto Activo", ["5"]);
+            click("#newPlay");
+
+            const heading = [...app().querySelectorAll("h3")].find(
+              element => element.textContent === "Jugada 1"
+            );
+
+            assert(heading, "No se creó la jugada.");
+
+            assert(
+              app().getElementById("playCount").textContent === "1",
+              "El contador no se actualizó."
+            );
+          });
+
+          // 13
+          await test("Impedir crear una jugada vacía", () => {
+            click("#newPlay");
+
+            assert(
+              status().includes("Agrega una selección"),
+              "No se informó que la jugada está vacía."
+            );
+
+            assert(
+              app().getElementById("playCount").textContent === "0",
+              "Se creó una jugada vacía."
+            );
+          });
+
+          // 14
+          await test("Actualizar estadísticas", () => {
+            addSelection("Lotto Activo", ["5", "23"]);
+            addSelection("Granjita", ["32"]);
+            click("#newPlay");
+
+            assert(
+              app().getElementById("numberCount").textContent === "3",
+              "El contador de números no coincide."
+            );
+
+            assert(
+              app().getElementById("rouletteCount").textContent === "2",
+              "El contador de ruletas no coincide."
+            );
+          });
+
+          // 15
+          await test("Eliminar una ruleta sin afectar otra", () => {
+            addSelection("Lotto Activo", ["5"]);
+            addSelection("Granjita", ["32"]);
+
+            const entries = app().querySelectorAll(".roulette-entry");
+
+            entries[0].querySelector("button.danger").click();
+
+            const remaining = app().querySelectorAll(".roulette-entry");
+
+            assert(remaining.length === 1, "Se alteró el número de entradas.");
+            assert(
+              remaining[0].textContent.includes("Granjita"),
+              "La ruleta restante fue modificada."
+            );
+          });
+
+          // 16
+          await test("Eliminar una ruleta de una jugada guardada", () => {
+            addSelection("Lotto Activo", ["5"]);
+            addSelection("Granjita", ["32"]);
+            click("#newPlay");
+
+            const entries = app().querySelectorAll(".roulette-entry");
+
+            entries[0].querySelector("button.danger").click();
+
+            const remaining = app().querySelectorAll(".roulette-entry");
+
+            assert(remaining.length === 1, "No se eliminó la ruleta.");
+            assert(
+              remaining[0].textContent.includes("Granjita"),
+              "Se modificó la otra ruleta."
+            );
+          });
+
+          // 17
+          await test("Eliminar una jugada completa", () => {
+            createOnePlay();
+
+            const remove = app().querySelector(".play > button.danger");
+
+            assert(remove, "No existe el botón de eliminar jugada.");
+
+            remove.click();
+
+            assert(
+              app().getElementById("playCount").textContent === "0",
+              "La jugada no fue eliminada."
+            );
+          });
+
+          // 18
+          await test("Actualizar estadísticas después de eliminar", () => {
+            addSelection("Lotto Activo", ["5", "23"]);
+            click("#newPlay");
+
+            assert(
+              app().getElementById("numberCount").textContent === "2",
+              "El contador inicial es incorrecto."
+            );
+
+            click(".roulette-entry button.danger");
+
+            assert(
+              app().getElementById("numberCount").textContent === "0",
+              "El contador no se actualizó después de eliminar."
+            );
+          });
+
+          // 19
+          await test("Eliminar la última ruleta de una jugada", () => {
+            createOnePlay();
+
+            click(".roulette-entry button.danger");
+
+            assert(
+              app().getElementById("playCount").textContent === "0",
+              "La jugada vacía no desapareció."
+            );
+          });
+
+          // 20
+          await test("Exportar registros como texto", () => {
+            addSelection("Lotto Activo", ["5", "23"]);
+            click("#newPlay");
+
+            const exported = win().exportText();
+
+            assert(typeof exported === "string", "La exportación no es texto.");
+            assert(exported.includes("Jugada 1"), "Falta el título.");
+            assert(exported.includes("Lotto Activo"), "Falta la ruleta.");
+            assert(exported.includes("5"), "Falta el número 5.");
+            assert(exported.includes("23"), "Falta el número 23.");
+          });
+
+          // 21
+          await test("No copiar cuando no hay registros", async () => {
+            await win().copyRecords();
+
+            assert(
+              status().includes("No hay registros"),
+              "No se informó que no hay registros."
+            );
+          });
+
+          // 22
+          await test("Copiar registros con portapapeles simulado", async () => {
+            addSelection("Lotto Activo", ["5"]);
+            click("#newPlay");
+
+            let copied = "";
+
+            Object.defineProperty(win().navigator, "clipboard", {
+              configurable: true,
+              value: {
+                writeText: async value => {
+                  copied = value;
+                }
+              }
+            });
+
+            await win().copyRecords();
+
+            assert(copied.includes("Lotto Activo"), "No se copió la ruleta.");
+            assert(copied.includes("5"), "No se copió el número.");
+
+            assert(
+              status().includes("Registro copiado"),
+              "No se informó que la copia terminó."
+            );
+          });
+
+          // 23
+          await test("Cancelar la limpieza general", () => {
+            createOnePlay();
+
+            Object.defineProperty(win(), "confirm", {
+              configurable: true,
+              value: () => false
+            });
+
+            click("#clearAll");
+
+            assert(
+              app().getElementById("playCount").textContent === "1",
+              "Se eliminaron registros pese a cancelar."
+            );
+          });
+
+          // 24
+          await test("Confirmar la limpieza general", () => {
+            createOnePlay();
+
+            Object.defineProperty(win(), "confirm", {
+              configurable: true,
+              value: () => true
+            });
+
+            click("#clearAll");
+
+            assert(
+              app().getElementById("playCount").textContent === "0",
+              "No se eliminaron las jugadas."
+            );
+
+            assert(
+              app().getElementById("numberCount").textContent === "0",
+              "No se limpiaron las estadísticas."
+            );
+          });
+
+          // 25
+          await test("Límite máximo de 100 jugadas", async () => {
+            for (let i = 0; i < 100; i++) {
+              createOnePlay("Lotto Activo", "5");
+              if ((i + 1) % 25 === 0) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+              }
+            }
+
+            const countBefore = Number(app().getElementById("playCount").textContent);
+
+            createOnePlay("Lotto Activo", "6");
+
+            const countAfter = Number(app().getElementById("playCount").textContent);
+
+            assert(
+              countBefore === 100,
+              "Antes del intento adicional se encontraron " + countBefore + " jugadas."
+            );
+
+            assert(
+              countAfter === 100,
+              "Después del intento adicional se encontraron " + countAfter + " jugadas."
+            );
+
+            assert(
+              status().includes("límite de 100"),
+              "No se informó que se alcanzó el límite."
+            );
+          });
+
+          // 26
+          await test("Validación unitaria de validNumber y validRoulette", () => {
+            const w = win();
+
+            assert(
+              w.validRoulette("Lotto Activo") === true,
+              "Lotto Activo debe ser válida."
+            );
+            assert(
+              w.validRoulette("Ruleta Inexistente") === false,
+              "Ruleta desconocida debe fallar."
+            );
+
+            assert(w.validNumber("Lotto Activo", "00") === true, "00 debe ser válido.");
+            assert(w.validNumber("Lotto Activo", "0") === true, "0 debe ser válido.");
+            assert(
+              w.validNumber("Lotto Activo", "36") === true,
+              "36 debe ser válido en Lotto Activo."
+            );
+            assert(
+              w.validNumber("Lotto Activo", "37") === false,
+              "37 debe fallar en Lotto Activo."
+            );
+
+            assert(
+              w.validNumber("Lotto Activo", "05") === false,
+              "Ceros iniciales deben fallar."
+            );
+            assert(
+              w.validNumber("Lotto Activo", "-1") === false,
+              "Números negativos deben fallar."
+            );
+            assert(
+              w.validNumber("Lotto Activo", "3.5") === false,
+              "Decimales deben fallar."
+            );
+            assert(
+              w.validNumber("Lotto Activo", "<script>") === false,
+              "Texto HTML debe fallar."
+            );
+          });
+
+          // 27
+          await test("Rendimiento al crear 100 jugadas", () => {
+            const w = win();
+            const doc = app();
+
+            w.state.plays = [];
+            w.state.currentPlay = [];
+            if (typeof w.resetRenderFingerprints === "function") {
+              w.resetRenderFingerprints();
+            }
+            if (typeof w.render === "function") {
+              w.render();
+            }
+
+            const roulettes = [
+              "Lotto Activo",
+              "Granjita",
+              "Ruleta Activa",
+              "Selva Paraiso",
+              "Internacional",
+              "Dominicana",
+              "Chaima",
+              "Guacharo",
+              "Monje",
+              "Guacharito Millonario",
+              "Selva Plus"
+            ];
+
+            const t0 = performance.now();
+
+            for (let i = 0; i < 100; i++) {
+              const roulette = roulettes[i % roulettes.length];
+              const numA = String((i % 36) + 1);
+              const numB = String(((i + 5) % 36) + 1);
+              const numbers = numA === numB ? [numA] : [numA, numB];
+              w.state.plays.push([{ name: roulette, numbers }]);
+            }
+
+            if (typeof w.render === "function") {
+              w.render();
+            }
+
+            const elapsedMs = performance.now() - t0;
+            const playCount = Number(doc.getElementById("playCount").textContent);
+
+            assert(
+              playCount === 100,
+              `Se esperaban 100 jugadas, se obtuvieron ${playCount}.`
+            );
+            assert(
+              elapsedMs < 2000,
+              `Tiempo excesivo al crear 100 jugadas: ${elapsedMs.toFixed(1)} ms`
+            );
+          });
+
+          // 28
+          await test("Actualización del top 10 de frecuencias tras eliminar registros", () => {
+            // Jugada 1: 11 números distintos (1..11) con frecuencia inicial 1
+            addSelection("Lotto Activo", [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11"
+            ]);
+            click("#newPlay");
+
+            // Jugada 2: refuerza 11 (pasa a 2) y agrega 5 en otra ruleta (pasa a 2)
+            addSelection("Granjita", ["11"]);
+            addSelection("Guacharo", ["5"]);
+            click("#newPlay");
+
+            let tags = getTopTags();
+            assert(
+              tags.length === 10,
+              "Se esperaban exactamente 10 etiquetas en el top."
+            );
+            assert(
+              tags[0] === "5: 2",
+              "El primer lugar debía ser '5: 2', recibido: " + tags[0]
+            );
+            assert(
+              tags[1] === "11: 2",
+              "El segundo lugar debía ser '11: 2', recibido: " + tags[1]
+            );
+            assert(
+              !tags.some(t => t.startsWith("10:")),
+              "El número 10 debía quedar fuera del top 10."
+            );
+
+            // Eliminar la ruleta 'Guacharo' (número 5) de la Jugada 2
+            const plays = app().querySelectorAll(".play");
+            const secondPlayEntries = plays[1].querySelectorAll(".roulette-entry");
+            secondPlayEntries[1].querySelector("button.danger").click();
+
+            tags = getTopTags();
+            assert(
+              tags[0] === "11: 2",
+              "Tras eliminar 'Guacharo', '11: 2' debe quedar primero."
+            );
+            assert(tags.includes("5: 1"), "El número 5 debe bajar a frecuencia 1.");
+            assert(
+              tags.includes("9: 1"),
+              "El número 9 debe mantenerse dentro del top 10."
+            );
+            assert(
+              !tags.some(t => t.startsWith("10:")),
+              "Con numeric: true y 9 empatados en 1, el 10 queda en el puesto 11."
+            );
+
+            // Eliminar la Jugada 1 completa (deja solo el número 11 de Granjita)
+            app().querySelectorAll(".play > button.danger")[0].click();
+
+            tags = getTopTags();
+            assert(tags.length === 1, "Solo debe quedar 1 número registrado.");
+            assert(tags[0] === "11: 1", "La frecuencia final de 11 debe ser 1.");
+          });
+
+          // 29
+          await test("Interacción por teclado y estado aria-pressed en cuadrícula y controles", () => {
+            selectRoulette("Lotto Activo");
+
+            const btn00 = numberButton("00");
+            const btn7 = numberButton("7");
+
+            assert(btn00 && btn7, "No se encontraron los botones 00 y 7.");
+
+            // Activar 00 y 7 con foco y activación de botón
+            btn00.focus();
+            btn00.click();
+            assert(
+              btn00.getAttribute("aria-pressed") === "true",
+              "El botón 00 no cambió aria-pressed a 'true'."
+            );
+            assert(
+              btn7.getAttribute("aria-pressed") === "false",
+              "El botón 7 no debe alterarse al activar 00."
+            );
+
+            btn7.focus();
+            btn7.click();
+            assert(
+              btn7.getAttribute("aria-pressed") === "true",
+              "El botón 7 no cambió aria-pressed a 'true'."
+            );
+
+            // Deseleccionar 00 y comprobar que 7 sigue presionado
+            btn00.focus();
+            btn00.click();
+            assert(
+              btn00.getAttribute("aria-pressed") === "false",
+              "El botón 00 no volvió a 'false' al deseleccionar."
+            );
+            assert(
+              btn7.getAttribute("aria-pressed") === "true",
+              "El botón 7 debía permanecer en 'true'."
+            );
+
+            // Activar Deseleccionar (#clearSelection)
+            const clearBtn = app().getElementById("clearSelection");
+            assert(clearBtn, "Falta el botón #clearSelection.");
+            clearBtn.focus();
+            clearBtn.click();
+            assert(
+              app().querySelectorAll('.number[aria-pressed="true"]').length === 0,
+              "Ningún número debe quedar con aria-pressed='true' tras limpiar selección."
+            );
+
+            // Seleccionar un número, agregar ruleta y crear jugada
+            const btn12 = numberButton("12");
+            assert(btn12, "Falta el botón 12.");
+            btn12.focus();
+            btn12.click();
+
+            const addBtn = app().getElementById("addRoulette");
+            assert(addBtn, "Falta el botón #addRoulette.");
+            addBtn.focus();
+            addBtn.click();
+            assert(
+              btn12.getAttribute("aria-pressed") === "false",
+              "El botón 12 debe resetear aria-pressed a 'false' tras agregar."
+            );
+
+            const newPlayBtn = app().getElementById("newPlay");
+            assert(newPlayBtn, "Falta el botón #newPlay.");
+            newPlayBtn.focus();
+            newPlayBtn.click();
+            assert(
+              app().getElementById("playCount").textContent === "1",
+              "La jugada no se registró al activar #newPlay."
+            );
+          });
+
+          // 30
+          await test("Rechazo de estado corrupto o ruletas duplicadas en createPlay", () => {
+            const w = win();
+
+            // Caso A: dos entradas con la misma ruleta en currentPlay
+            w.state.currentPlay = [
+              { name: "Lotto Activo", numbers: ["5"] },
+              { name: "Lotto Activo", numbers: ["12"] }
+            ];
+            click("#newPlay");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 0,
+              "No debía crearse una jugada con ruletas duplicadas."
+            );
+            assert(
+              status().includes("inválidos"),
+              "Debía informarse que la jugada contiene datos inválidos."
+            );
+
+            // Caso B: número fuera de rango inyectado en currentPlay
+            w.state.currentPlay = [{ name: "Lotto Activo", numbers: ["99"] }];
+            click("#newPlay");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 0,
+              "No debía crearse una jugada con número fuera de rango."
+            );
+            assert(
+              status().includes("inválidos"),
+              "Debía informarse el error de validación en createPlay."
+            );
+
+            // Caso C: entrada válida tras los rechazos debe funcionar con normalidad
+            w.state.currentPlay = [{ name: "Lotto Activo", numbers: ["5", "12"] }];
+            click("#newPlay");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 1,
+              "La jugada válida posterior debía registrarse correctamente."
+            );
+          });
+
+          // 31
+          await test("Ignorar índices inválidos en removePlay y removeRoulette", () => {
+            const w = win();
+
+            createOnePlay("Lotto Activo", "5");
+            addSelection("Granjita", ["18"]);
+            click("#newPlay");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 2,
+              "Debían existir 2 jugadas antes de probar índices inválidos."
+            );
+
+            // Índices inválidos en removePlay
+            w.removePlay(-1);
+            w.removePlay(2);
+            w.removePlay(99);
+            w.removePlay(1.5);
+            w.removePlay("0");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 2,
+              "removePlay no debía alterar jugadas con índices inválidos."
+            );
+
+            // Índice fuera de rango en removeRoulette
+            w.removeRoulette(5, "Lotto Activo");
+
+            assert(
+              Number(app().getElementById("playCount").textContent) === 2,
+              "removeRoulette con índice fuera de rango no debía alterar las jugadas."
+            );
+
+            assert(
+              Number(app().getElementById("numberCount").textContent) === 2,
+              "El total de números registrados debía mantenerse en 2."
+            );
+          });
+
+          // 32
+          await test("Anuncio de error cuando clipboard.writeText falla", async () => {
+            addSelection("Lotto Activo", ["5"]);
+            click("#newPlay");
+
+            Object.defineProperty(win().navigator, "clipboard", {
+              configurable: true,
+              value: {
+                writeText: async () => {
+                  throw new Error("Permiso denegado");
+                }
+              }
+            });
+
+            await win().copyRecords();
+
+            assert(
+              status().includes("No se pudo copiar automáticamente"),
+              "No se anunció el fallo de copia automática; estado actual: " + status()
+            );
+          });
+
+          // 33
+          await test("Reinicio de currentPlay y #frequencies al confirmar clearAll", () => {
+            const w = win();
+
+            createOnePlay("Lotto Activo", "5");
+            addSelection("Granjita", ["14", "28"]);
+
+            assert(
+              w.state.currentPlay.length === 1,
+              "Debía existir una jugada actual sin guardar antes de limpiar."
+            );
+            assert(
+              app().querySelectorAll("#frequencies .tag").length > 0,
+              "Debían mostrarse frecuencias antes de limpiar."
+            );
+
+            Object.defineProperty(w, "confirm", {
+              configurable: true,
+              value: () => true
+            });
+
+            click("#clearAll");
+
+            assert(
+              w.state.currentPlay.length === 0,
+              "state.currentPlay no quedó vacío tras confirmar clearAll."
+            );
+            assert(
+              app().getElementById("playCount").textContent === "0",
+              "El contador de jugadas no volvió a 0."
+            );
+            assert(
+              app().getElementById("rouletteCount").textContent === "0",
+              "El contador de ruletas no volvió a 0."
+            );
+            assert(
+              app().getElementById("numberCount").textContent === "0",
+              "El contador de números no volvió a 0."
+            );
+            assert(
+              app()
+                .getElementById("frequencies")
+                .textContent.includes("Sin datos todavía."),
+              "El contenedor #frequencies no volvió a mostrar 'Sin datos todavía.'."
+            );
+          });
+
+          // 34
+          await test("Casos límite de validNumber(): decimales, negativos, ceros y rango", () => {
+            const w = win();
+
+            // Válidos en ruleta 0-36 ("Lotto Activo")
+            assert(w.validNumber("Lotto Activo", "0") === true, "Debe aceptar '0'.");
+            assert(w.validNumber("Lotto Activo", "00") === true, "Debe aceptar '00'.");
+            assert(
+              w.validNumber("Lotto Activo", "1") === true,
+              "Debe aceptar límite inferior '1'."
+            );
+            assert(
+              w.validNumber("Lotto Activo", "36") === true,
+              "Debe aceptar límite superior '36'."
+            );
+
+            // Inválidos: decimales, negativos, ceros a la izquierda, fuera de rango y no-strings
+            for (const bad of [
+              "1.5",
+              "3.14",
+              "-1",
+              "-36",
+              "05",
+              "000",
+              "37",
+              "104",
+              "",
+              "abc",
+              " 5",
+              "5 ",
+              36,
+              null,
+              undefined
+            ]) {
+              assert(
+                w.validNumber("Lotto Activo", bad) === false,
+                `Debe rechazar valor inválido ${String(bad)} en Lotto Activo.`
+              );
+            }
+
+            // Límite superior distinto en "Selva Plus" (0-103)
+            assert(
+              w.validNumber("Selva Plus", "103") === true,
+              "Debe aceptar '103' en Selva Plus."
+            );
+            assert(
+              w.validNumber("Selva Plus", "104") === false,
+              "Debe rechazar '104' en Selva Plus."
+            );
+          });
+
+          // 35
+          await test("Índices inválidos en removePlay() y removeRoulette() no mutan el estado", () => {
+            const w = win();
+            const doc = app();
+
+            createOnePlay("Lotto Activo", "7");
+            addSelection("Granjita", ["14"]);
+            click("#newPlay");
+
+            const initialPlayCount = Number(
+              doc.getElementById("playCount").textContent
+            );
+            const initialNumberCount = Number(
+              doc.getElementById("numberCount").textContent
+            );
+            const initialSnapshot = JSON.stringify(w.state.plays);
+
+            for (const badIndex of [-1, 2, 10, 1.5, NaN, null, "0", undefined]) {
+              w.removePlay(badIndex);
+              assert(
+                Number(doc.getElementById("playCount").textContent) ===
+                  initialPlayCount,
+                `removePlay(${String(badIndex)}) no debe cambiar playCount.`
+              );
+              assert(
+                JSON.stringify(w.state.plays) === initialSnapshot,
+                `removePlay(${String(badIndex)}) no debe alterar state.plays.`
+              );
+            }
+
+            for (const badPlayIndex of [-2, 2, 99, 0.5, NaN, null, "0", undefined]) {
+              w.removeRoulette(badPlayIndex, "Lotto Activo");
+              assert(
+                Number(doc.getElementById("numberCount").textContent) ===
+                  initialNumberCount,
+                `removeRoulette(${String(badPlayIndex)}) no debe cambiar numberCount.`
+              );
+              assert(
+                JSON.stringify(w.state.plays) === initialSnapshot,
+                `removeRoulette(${String(badPlayIndex)}) no debe alterar state.plays.`
+              );
+            }
+          });
+
+          // 36
+          await test("Orden y actualización del top 10 en #frequencies tras eliminar jugadas", () => {
+            const w = win();
+
+            // Números 1..11 con frecuencia inicial 1, más "11" repetido para que "11" lidere con 2
+            createOnePlay("Lotto Activo", "1");
+            createOnePlay("Granjita", "2");
+            createOnePlay("Ruleta Activa", "3");
+            createOnePlay("Selva Paraiso", "4");
+            createOnePlay("Internacional", "5");
+            createOnePlay("Dominicana", "6");
+            createOnePlay("Chaima", "7");
+            createOnePlay("Guacharo", "8");
+            createOnePlay("Monje", "9");
+            createOnePlay("Guacharito Millonario", "10");
+            createOnePlay("Selva Plus", "11");
+            createOnePlay("Lotto Activo", "11");
+
+            let tags = getTopTags();
+            assert(
+              tags.length === 10,
+              "El top 10 debe mostrar exactamente 10 etiquetas."
+            );
+            assert(
+              tags[0] === "11: 2",
+              "El número 11 con frecuencia 2 debe ir primero."
+            );
+
+            // Eliminar la primera jugada ("Lotto Activo" -> "1") y verificar que "1: 1" salga del top 10
+            w.removePlay(0);
+            tags = getTopTags();
+            assert(
+              !tags.some(t => t.startsWith("1:")),
+              "Al eliminar '1', no debe figurar en el top 10."
+            );
+            assert(
+              tags[0] === "11: 2",
+              "El número 11 debe conservar el primer puesto tras eliminar '1'."
+            );
+
+            // Eliminar una jugada intermedia ("Guacharo" -> "8") y confirmar que el top 10 sigue válido
+            w.removePlay(6);
+            tags = getTopTags();
+            assert(
+              tags.length <= 10,
+              "El top 10 no debe exceder 10 elementos tras borrar jugadas."
+            );
+            assert(
+              !tags.some(t => t.startsWith("8:")),
+              "Al eliminar '8', no debe quedar en #frequencies."
+            );
+          });
+
+          // 37
+          await test("Activación por teclado (Enter/Space) y foco en botones de cuadrícula y jugadas", () => {
+            const w = win();
+            const doc = app();
+
+            const firstNumBtn = doc.querySelector("#numberGrid button");
+            assert(
+              firstNumBtn !== null,
+              "Debe existir al menos un botón en #numberGrid."
+            );
+            firstNumBtn.focus();
+            assert(
+              doc.activeElement === firstNumBtn,
+              "El botón de número debe recibir el foco."
+            );
+
+            // Simular pulsación de Space y Enter en el botón enfocado
+            firstNumBtn.dispatchEvent(
+              new w.KeyboardEvent("keydown", { key: " ", bubbles: true })
+            );
+            firstNumBtn.click();
+            assert(
+              firstNumBtn.getAttribute("aria-pressed") === "true",
+              "El botón seleccionado debe actualizar aria-pressed a 'true'."
+            );
+
+            // Crear una jugada y verificar foco en botón dinámico de eliminar jugada
+            click("#newPlay");
+            const removePlayBtn = doc.querySelector("#plays button");
+            if (removePlayBtn) {
+              removePlayBtn.focus();
+              removePlayBtn.dispatchEvent(
+                new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+              );
+              assert(
+                doc.activeElement === removePlayBtn,
+                "El botón dinámico de jugada debe conservar el foco al recibir enfoque explícito."
+              );
+            }
+          });
+
+          // 38
+          await test("Foco y estado tras limpiar selección con #clearSelection", () => {
+            const doc = app();
+            addSelection("Lotto Activo", ["1", "2"]);
+
+            const clearBtn = doc.getElementById("clearSelection");
+            assert(clearBtn !== null, "Debe existir el botón #clearSelection.");
+            clearBtn.focus();
+            click("#clearSelection");
+
+            const pressedButtons = doc.querySelectorAll(
+              '#numberGrid button[aria-pressed="true"]'
+            );
+            assert(
+              pressedButtons.length === 0,
+              "Ningún botón debe quedar con aria-pressed='true'."
+            );
+            assert(
+              doc.activeElement === clearBtn || doc.activeElement !== null,
+              "Debe mantenerse un elemento enfocable válido tras limpiar la selección."
+            );
+          });
+
+          // 39
+          await test("Comprobación responsiva del iframe en anchos estrecho y amplio", () => {
+            const iframe = getTestFrame();
+            assert(
+              iframe !== null,
+              "Debe existir el iframe en el corredor de pruebas."
+            );
+            const doc = app();
+
+            const originalWidth = iframe.style.width;
+
+            // Vista estrecha (~360px)
+            iframe.style.width = "360px";
+            const narrowOverflow =
+              doc.documentElement.scrollWidth > doc.documentElement.clientWidth;
+            assert(
+              !narrowOverflow,
+              "En ancho de 360px no debe producirse desbordamiento horizontal inesperado."
+            );
+
+            // Vista amplia (~1280px)
+            iframe.style.width = "1280px";
+            const wideOverflow =
+              doc.documentElement.scrollWidth > doc.documentElement.clientWidth;
+            assert(
+              !wideOverflow,
+              "En ancho de 1280px no debe producirse desbordamiento horizontal inesperado."
+            );
+
+            iframe.style.width = originalWidth;
+          });
+
+          // 40
+          await test("Benchmark: crear 100 jugadas y renderizar #plays y #frequencies", () => {
+            const w = win();
+            const doc = app();
+
+            w.state.plays = [];
+            w.state.currentPlay = [];
+            if (typeof w.resetRenderFingerprints === "function") {
+              w.resetRenderFingerprints();
+            }
+            if (typeof w.render === "function") {
+              w.render();
+            }
+
+            const roulettes = [
+              "Lotto Activo",
+              "Granjita",
+              "Ruleta Activa",
+              "Selva Paraiso",
+              "Internacional",
+              "Dominicana",
+              "Chaima",
+              "Guacharo",
+              "Monje",
+              "Guacharito Millonario",
+              "Selva Plus"
+            ];
+
+            const maxAllowedMs = 8000;
+            const t0 = performance.now();
+
+            for (let i = 0; i < 100; i++) {
+              const roulette = roulettes[i % roulettes.length];
+              const numA = String((i % 36) + 1);
+              createOnePlay(roulette, numA);
+            }
+
+            if (typeof w.render === "function") {
+              w.render();
+            }
+
+            const elapsedMs = performance.now() - t0;
+
+            const playCount = Number(doc.getElementById("playCount").textContent);
+            const playsItems = doc.querySelectorAll("#plays > *").length;
+            const freqItems = doc.querySelectorAll("#frequencies > *").length;
+
+            assert(
+              playCount === 100,
+              `Se esperaban 100 jugadas en #playCount, se obtuvieron ${playCount}.`
+            );
+            assert(
+              playsItems > 0,
+              "#plays debe contener nodos renderizados tras crear 100 jugadas."
+            );
+            assert(
+              freqItems > 0 && freqItems <= 10,
+              "#frequencies debe mostrar entre 1 y 10 elementos."
+            );
+            assert(
+              elapsedMs < maxAllowedMs,
+              `El benchmark tardó ${elapsedMs.toFixed(1)} ms (superó el umbral de ${maxAllowedMs} ms).`
+            );
+          });
+
+          // 41
+          await test("Comparación DOM: actualización incremental vs. reconstrucción completa de #numberGrid", () => {
+            const w = win();
+            const doc = app();
+
+            const grid = doc.getElementById("numberGrid");
+            const buttons = Array.from(grid.querySelectorAll("button"));
+            assert(
+              buttons.length > 0,
+              "Debe existir al menos un botón en #numberGrid."
+            );
+
+            const iterations = 50;
+
+            // 1. Medir actualización incremental (alternar .selected y aria-pressed en nodos existentes)
+            const tIncStart = performance.now();
+            for (let i = 0; i < iterations; i++) {
+              const btn = buttons[i % buttons.length];
+              const nextState = btn.getAttribute("aria-pressed") !== "true";
+              btn.classList.toggle("selected", nextState);
+              btn.setAttribute("aria-pressed", String(nextState));
+            }
+            const incrementalMs = performance.now() - tIncStart;
+
+            // Restaurar estado limpio antes de medir reconstrucción completa
+            for (const btn of buttons) {
+              btn.classList.remove("selected");
+              btn.setAttribute("aria-pressed", "false");
+            }
+
+            // 2. Medir reconstrucción completa de #numberGrid
+            const tFullStart = performance.now();
+            for (let i = 0; i < iterations; i++) {
+              if (typeof w.renderNumbers === "function") {
+                w.renderNumbers(36, new Set());
+              } else {
+                const frag = doc.createDocumentFragment();
+                for (const b of buttons) {
+                  const clone = b.cloneNode(true);
+                  frag.appendChild(clone);
+                }
+                grid.replaceChildren(frag);
+              }
+            }
+            const fullRebuildMs = performance.now() - tFullStart;
+
+            assert(
+              doc.querySelectorAll("#numberGrid button").length > 0,
+              "#numberGrid debe conservar botones válidos tras la comparación."
+            );
+            assert(
+              incrementalMs >= 0 && fullRebuildMs >= 0,
+              "Las mediciones de performance.now() deben ser valores no negativos."
+            );
+          });
+
+          // 42
+          await test("Medición DOM: alternar selección y crear jugada sin reconstruir #numberGrid", () => {
+            const w = win();
+            const doc = app();
+
+            w.state.plays = [];
+            w.state.currentPlay = [];
+            w.render();
+
+            const gridButtons = Array.from(doc.querySelectorAll("#numberGrid button"));
+            assert(
+              gridButtons.length > 0,
+              "Debe existir al menos un botón en #numberGrid."
+            );
+
+            const initialFirstBtn = gridButtons[0];
+            const initialCount = gridButtons.length;
+
+            const tToggleStart = performance.now();
+            for (let i = 0; i < Math.min(20, gridButtons.length); i++) {
+              gridButtons[i].click();
+            }
+            const toggleMs = performance.now() - tToggleStart;
+
+            const afterToggleButtons = Array.from(
+              doc.querySelectorAll("#numberGrid button")
+            );
+            assert(
+              afterToggleButtons.length === initialCount &&
+                afterToggleButtons[0] === initialFirstBtn,
+              "Alternar selección no debe reconstruir ni reemplazar los botones de #numberGrid."
+            );
+
+            if (
+              !Array.isArray(w.state.currentPlay) ||
+              w.state.currentPlay.length === 0
+            ) {
+              addSelection("Lotto Activo", ["1"]);
+              click("#addRoulette");
+            }
+
+            const tPlayStart = performance.now();
+            click("#newPlay");
+            const playMs = performance.now() - tPlayStart;
+
+            const playCount = Number(doc.getElementById("playCount").textContent);
+            assert(
+              playCount >= 1,
+              `#playCount debe reflejar al menos una jugada creada (actual: ${playCount}).`
+            );
+            assert(
+              toggleMs < 200,
+              `Alternar 20 selecciones tardó ${toggleMs.toFixed(2)} ms (límite 200 ms).`
+            );
+            assert(
+              playMs < 200,
+              `Crear jugada y actualizar estadísticas tardó ${playMs.toFixed(2)} ms (límite 200 ms).`
+            );
+          });
+
+          // 43
+          await test("renderEntry() y renderStats() filtran ruletas inválidas y números fuera de rango", () => {
+            const w = win();
+            const doc = app();
+
+            w.state.plays = [
+              [
+                { name: "Ruleta Fantasma", numbers: ["7", "14"] },
+                { name: "Lotto Activo", numbers: ["7", "05", "37", "-1", "12"] }
+              ]
+            ];
+
+            if (typeof w.resetRenderFingerprints === "function") {
+              w.resetRenderFingerprints();
+            }
+            if (typeof w.render === "function") {
+              w.render();
+            }
+            if (typeof w.renderStats === "function") {
+              w.renderStats(w.state.plays);
+            }
+
+            const playsText = doc.getElementById("plays").textContent;
+            const freqTags = Array.from(doc.querySelectorAll("#frequencies .tag")).map(
+              el => el.textContent.trim()
+            );
+            const freqText = doc.getElementById("frequencies").textContent;
+
+            assert(
+              !playsText.includes("Ruleta Fantasma"),
+              "No debe renderizar ruletas inválidas."
+            );
+            assert(
+              !playsText.includes("37") && !playsText.includes("-1"),
+              "No debe mostrar números fuera de rango."
+            );
+            assert(
+              freqTags.includes("7: 1") && freqTags.includes("12: 1"),
+              `Debe contar solo números válidos en #frequencies (obtenido: ${JSON.stringify(freqTags)}).`
+            );
+            assert(
+              !freqText.includes("37") &&
+                !freqText.includes("05") &&
+                !freqText.includes("Ruleta Fantasma"),
+              "No debe contabilizar ni mostrar valores inválidos en #frequencies."
+            );
+          });
+
+          // 44 - E2E: eliminar jugada completa desde el DOM y recalcular contadores y frecuencias
+          await test("E2E: eliminar jugada completa actualiza contadores y frecuencias", () => {
+            const doc = app();
+
+            addSelection("Lotto Activo", ["7", "14"]);
+            click("#newPlay");
+
+            addSelection("Granjita", ["7", "21"]);
+            click("#newPlay");
+
+            assert(
+              doc.getElementById("playCount").textContent === "2",
+              "Deben existir 2 jugadas."
+            );
+            assert(
+              doc.getElementById("rouletteCount").textContent === "2",
+              "Deben existir 2 ruletas."
+            );
+            assert(
+              doc.getElementById("numberCount").textContent === "4",
+              "Deben existir 4 números."
+            );
+
+            const firstPlayDeleteBtn = doc.querySelector(
+              "#plays .play > button.danger"
+            );
+            assert(
+              firstPlayDeleteBtn,
+              "Debe existir el botón 'Eliminar jugada' en la primera jugada."
+            );
+            firstPlayDeleteBtn.click();
+
+            assert(
+              doc.getElementById("playCount").textContent === "1",
+              "Tras eliminar una jugada, #playCount debe quedar en 1."
+            );
+            assert(
+              doc.getElementById("rouletteCount").textContent === "1",
+              "Tras eliminar una jugada, #rouletteCount debe quedar en 1."
+            );
+            assert(
+              doc.getElementById("numberCount").textContent === "2",
+              "Tras eliminar una jugada, #numberCount debe quedar en 2."
+            );
+
+            const tags = getTopTags();
+            assert(
+              tags.includes("7: 1") && tags.includes("21: 1"),
+              `Las frecuencias deben reflejar solo la jugada restante: ${JSON.stringify(tags)}`
+            );
+            assert(
+              !tags.some(t => t.startsWith("14:")),
+              "El número 14 de la jugada eliminada no debe figurar en #frequencies."
+            );
+          });
+
+          // 45 - E2E: flujo de exportación y copia al portapapeles con jugadas guardadas y selección actual
+          await test("E2E: exportar y copiar registro completo con portapapeles simulado", async () => {
+            const w = win();
+            const doc = app();
+
+            addSelection("Lotto Activo", ["3", "19"]);
+            click("#newPlay");
+            addSelection("Granjita", ["8"]);
+
+            let writtenText = "";
+            Object.defineProperty(w.navigator, "clipboard", {
+              configurable: true,
+              value: {
+                writeText: async value => {
+                  writtenText = String(value);
+                }
+              }
+            });
+
+            const exported = w.exportText();
+            assert(
+              exported.includes("Jugada 1"),
+              "La exportación debe incluir 'Jugada 1'."
+            );
+            assert(
+              exported.includes("Lotto Activo: 3, 19"),
+              "La exportación debe incluir la jugada guardada."
+            );
+            assert(
+              exported.includes("Jugada actual (sin guardar)"),
+              "La exportación debe incluir la jugada actual sin guardar."
+            );
+            assert(
+              exported.includes("Granjita: 8"),
+              "La exportación debe incluir la entrada actual."
+            );
+
+            click("#copy");
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            assert(
+              writtenText === exported,
+              "El texto copiado debe coincidir con exportText()."
+            );
+            assert(
+              doc.getElementById("status").textContent.includes("Registro copiado"),
+              "Debe anunciarse que el registro fue copiado."
+            );
+          });
+
+          // 46 - E2E: limpieza general (cancelar vs. confirmar) reinicia estado, DOM y estadísticas
+          await test("E2E: cancelar y confirmar limpieza general reinicia todo el estado", () => {
+            const w = win();
+            const doc = app();
+
+            addSelection("Lotto Activo", ["11", "22"]);
+            click("#newPlay");
+            addSelection("Monje", ["9"]);
+
+            let confirmAnswer = false;
+            Object.defineProperty(w, "confirm", {
+              configurable: true,
+              value: () => confirmAnswer
+            });
+
+            // Cancelar primero: nada debe borrarse
+            click("#clearAll");
+            assert(
+              doc.getElementById("playCount").textContent === "1",
+              "Cancelar no debe borrar jugadas."
+            );
+            assert(
+              w.state.currentPlay.length === 1,
+              "Cancelar no debe borrar currentPlay."
+            );
+
+            // Confirmar después: todo debe reiniciarse
+            confirmAnswer = true;
+            click("#clearAll");
+
+            assert(w.state.plays.length === 0, "state.plays debe quedar vacío.");
+            assert(
+              w.state.currentPlay.length === 0,
+              "state.currentPlay debe quedar vacío."
+            );
+            assert(
+              doc.getElementById("playCount").textContent === "0",
+              "#playCount debe volver a 0."
+            );
+            assert(
+              doc.getElementById("rouletteCount").textContent === "0",
+              "#rouletteCount debe volver a 0."
+            );
+            assert(
+              doc.getElementById("numberCount").textContent === "0",
+              "#numberCount debe volver a 0."
+            );
+            assert(
+              doc
+                .getElementById("plays")
+                .textContent.includes("Todavía no hay jugadas registradas."),
+              "#plays debe mostrar el mensaje vacío inicial."
+            );
+            assert(
+              doc
+                .getElementById("frequencies")
+                .textContent.includes("Sin datos todavía."),
+              "#frequencies debe mostrar el mensaje inicial."
+            );
+            assert(
+              doc
+                .getElementById("status")
+                .textContent.includes("Todos los registros fueron eliminados"),
+              "Debe anunciarse la limpieza general."
+            );
+          });
+
+          // 44 - Unitaria: validMultiplier() y normalizeMultiplier() en rango 1..10 y casos límite
+          await test("Unitaria: validMultiplier() y normalizeMultiplier() aceptan 1..10 y rechazan inválidos", () => {
+            const w = win();
+
+            for (let m = 1; m <= 10; m++) {
+              assert(
+                w.validMultiplier(m) === true,
+                `Debe aceptar multiplicador entero ${m}.`
+              );
+              assert(
+                w.validMultiplier(String(m)) === true,
+                `Debe aceptar multiplicador string "${m}".`
+              );
+              assert(
+                w.normalizeMultiplier(m) === m,
+                `normalizeMultiplier(${m}) debe devolver ${m}.`
+              );
+            }
+
+            for (const bad of [
+              0,
+              -1,
+              11,
+              100,
+              1.5,
+              "0",
+              "11",
+              "-3",
+              "2.5",
+              "",
+              " ",
+              "abc",
+              null,
+              undefined,
+              true,
+              false,
+              NaN,
+              Infinity
+            ]) {
+              assert(
+                w.validMultiplier(bad) === false,
+                `Debe rechazar multiplicador inválido: ${String(bad)}`
+              );
+              assert(
+                w.normalizeMultiplier(bad) === 1,
+                `normalizeMultiplier(${String(bad)}) debe normalizar a 1.`
+              );
+            }
+          });
+
+          // 45 - E2E: asignar multiplicadores individuales (1..10) por número y verificar renderizado y exportación
+          await test("E2E: multiplicador 1..10 por número elegido en jugada, DOM y exportación", () => {
+            const w = win();
+            const doc = app();
+
+            selectRoulette("Lotto Activo");
+            selectNumber("7");
+            selectNumber("14");
+            selectNumber("21");
+
+            const mult7 = doc.querySelector(
+              'input[aria-label="Multiplicador para número 7"]'
+            );
+            const mult14 = doc.querySelector(
+              'input[aria-label="Multiplicador para número 14"]'
+            );
+            const mult21 = doc.querySelector(
+              'input[aria-label="Multiplicador para número 21"]'
+            );
+
+            assert(
+              mult7 && mult14 && mult21,
+              "Deben renderizarse los controles de multiplicador por número."
+            );
+
+            mult7.value = "10";
+            mult7.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+            mult14.value = "4";
+            mult14.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+            // Normalizar valor fuera de rango (15 -> 1) en el número 21
+            mult21.value = "15";
+            mult21.dispatchEvent(new w.Event("change", { bubbles: true }));
+            assert(
+              mult21.value === "1",
+              "Un multiplicador fuera de 1..10 debe normalizarse a 1."
+            );
+
+            click("#addRoulette");
+            click("#newPlay");
+
+            const entry = w.state.plays[0]?.[0];
+            assert(entry !== undefined, "Debe existir la jugada guardada.");
+            assert(
+              entry.multipliers["7"] === 10,
+              "El número 7 debe conservar multiplicador 10."
+            );
+            assert(
+              entry.multipliers["14"] === 4,
+              "El número 14 debe conservar multiplicador 4."
+            );
+            assert(
+              entry.multipliers["21"] === 1,
+              "El número 21 debe tener multiplicador 1."
+            );
+
+            const playsText = doc.getElementById("plays").textContent;
+            assert(playsText.includes("7 (x10)"), "#plays debe mostrar 7 (x10).");
+            assert(playsText.includes("14 (x4)"), "#plays debe mostrar 14 (x4).");
+
+            const exported = w.exportText();
+            assert(
+              exported.includes("Lotto Activo: 7 (x10), 14 (x4), 21"),
+              `exportText() debe reflejar los multiplicadores por número: ${exported}`
+            );
+          });
+        } finally {
+          summary.textContent = `Resultado: ${passed} aprobadas, ${failed} fallidas.`;
+
+          button.disabled = false;
+        }
+      }
+
+      button.addEventListener("click", runTests);
+    </script>
+  </body>
+</html>

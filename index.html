@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Registro de Ruletas</title>
+    <!-- SEO y rastreo -->
+    <link rel="canonical" href="https://example.com/ruletas_app/" />
+    <meta name="robots" content="index, follow" />
+    <meta
+      name="description"
+      content="Herramienta web ligera sin dependencias para registrar jugadas de ruleta y consultar frecuencias numéricas."
+    />
+
+    <!-- Open Graph (1200x630 px recomendado para previsualización en redes y mensajería) -->
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="ruletas_app — Registro y frecuencia de jugadas"
+    />
+    <meta
+      property="og:description"
+      content="Registra jugadas por ruleta, gestiona selecciones y consulta los números con mayor frecuencia en un solo archivo HTML."
+    />
+    <meta property="og:url" content="https://example.com/ruletas_app/" />
+    <meta
+      property="og:image"
+      content="https://example.com/ruletas_app/og-preview-1200x630.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101114;
+        --panel: #1b1d22;
+        --panel2: #252830;
+        --text: #f3f3f3;
+        --muted: #a5a8b1;
+        --accent: #d02b38;
+        --border: #363943;
+        --green: #217a53;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 Arial,
+          sans-serif;
+      }
+
+      main {
+        max-width: 1050px;
+        margin: auto;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+      h2 {
+        font-size: 19px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin: 16px 0;
+      }
+
+      label {
+        display: block;
+        margin: 12px 0 6px;
+        color: var(--muted);
+      }
+
+      select,
+      input,
+      button {
+        font: inherit;
+        border-radius: 7px;
+        padding: 11px;
+      }
+
+      select,
+      input {
+        width: 100%;
+        color: var(--text);
+        background: var(--panel2);
+        border: 1px solid var(--border);
+      }
+
+      button {
+        border: 0;
+        cursor: pointer;
+        color: white;
+        background: var(--accent);
+        font-weight: bold;
+      }
+
+      button.secondary {
+        background: #454954;
+      }
+      button.danger {
+        background: #8e2933;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+
+      .multiplier-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .multiplier-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .multiplier-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--panel2);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+
+      .multiplier-chip input {
+        width: 64px;
+        padding: 5px 7px;
+        border-radius: 5px;
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+
+      .number-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+        gap: 7px;
+        margin-top: 14px;
+      }
+
+      .number {
+        min-height: 44px;
+        background: var(--panel2);
+        border: 1px solid var(--border);
+      }
+
+      .number.selected {
+        background: var(--green);
+        outline: 2px solid #72d5a7;
+      }
+
+      .number.zerozero {
+        background: #6e3c91;
+      }
+
+      .number.zerozero.selected {
+        background: var(--green);
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+      .status {
+        min-height: 24px;
+        margin-top: 10px;
+      }
+      .play {
+        padding: 14px 0;
+        border-top: 1px solid var(--border);
+      }
+
+      .roulette-entry {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: var(--panel2);
+        border-radius: 8px;
+        padding: 12px;
+        margin: 10px 0;
+      }
+
+      .tag {
+        display: inline-block;
+        margin: 4px;
+        padding: 5px 9px;
+        background: #393d47;
+        border-radius: 5px;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+      }
+
+      .stat {
+        background: var(--panel2);
+        border-radius: 8px;
+        padding: 14px;
+      }
+
+      .stat strong {
+        display: block;
+        font-size: 24px;
+      }
+
+      @media (max-width: 600px) {
+        body {
+          padding: 12px;
+        }
+        .panel {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Registro de Ruletas</h1>
+        <p class="muted">
+          Registro de resultados y estadísticas. No procesa apuestas ni dinero.
+        </p>
+      </header>
+
+      <section class="panel">
+        <h2>Nueva jugada</h2>
+        <label for="roulette">Seleccionar ruleta</label>
+        <select id="roulette"></select>
+
+        <p class="muted" id="rangeInfo"></p>
+
+        <div class="multiplier-row">
+          <div>
+            <label for="multiplier">Multiplicador por defecto (1 a 10)</label>
+            <input id="multiplier" type="number" min="1" max="10" step="1" value="1" />
+          </div>
+        </div>
+
+        <p id="numberGridLabel" class="muted">Selecciona uno o varios números</p>
+
+        <div
+          id="numberGrid"
+          class="number-grid"
+          role="group"
+          aria-labelledby="numberGridLabel"
+        ></div>
+
+        <div
+          id="selectedMultipliers"
+          class="multiplier-chips"
+          aria-label="Multiplicadores por número elegido"
+        ></div>
+
+        <div class="actions">
+          <button id="addRoulette" type="button">Agregar selección</button>
+          <button id="clearSelection" type="button" class="secondary">
+            Deseleccionar
+          </button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Jugadas registradas</h2>
+        <div id="plays">
+          <p class="muted">Todavía no hay jugadas registradas.</p>
+        </div>
+        <div class="actions">
+          <button id="newPlay" type="button">Crear nueva jugada</button>
+          <button id="copy" type="button" class="secondary">Copiar registro</button>
+          <button id="clearAll" type="button" class="danger">Limpiar todo</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Estadísticas generales</h2>
+        <div class="stats">
+          <div class="stat">
+            <span class="muted">Jugadas</span>
+            <strong id="playCount">0</strong>
+          </div>
+          <div class="stat">
+            <span class="muted">Ruletas registradas</span>
+            <strong id="rouletteCount">0</strong>
+          </div>
+          <div class="stat">
+            <span class="muted">Números registrados</span>
+            <strong id="numberCount">0</strong>
+          </div>
+        </div>
+        <h3>Números más registrados</h3>
+        <div id="frequencies" class="muted">Sin datos todavía.</div>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+
+      const ROULETTES = Object.freeze({
+        "Lotto Activo": 36,
+        Granjita: 36,
+        Guacharo: 75,
+        Chaima: 55,
+        "Ruleta Activa": 36,
+        "Selva Paraiso": 36,
+        Internacional: 36,
+        "Selva Plus": 103,
+        "Guacharito Millonario": 101,
+        Monje: 75,
+        Dominicana: 36
+      });
+
+      const MIN_MULTIPLIER = 1;
+      const MAX_MULTIPLIER = 10;
+      const DEFAULT_MULTIPLIER = 1;
+
+      const state = {
+        plays: [],
+        currentPlay: [],
+        selected: new Set(),
+        selectedMultipliers: new Map()
+      };
+
+      const $ = id => document.getElementById(id);
+
+      let lastPlaysFingerprint = "";
+      let lastStatsFingerprint = "";
+      let lastRenderedMax = null;
+
+      function resetRenderFingerprints() {
+        lastPlaysFingerprint = "";
+        lastStatsFingerprint = "";
+      }
+
+      function validRoulette(name) {
+        return typeof name === "string" && Object.hasOwn(ROULETTES, name);
+      }
+
+      function validNumber(name, value) {
+        if (!validRoulette(name) || typeof value !== "string") return false;
+        if (value === "00") return true;
+        if (!/^(0|[1-9]\d*)$/.test(value)) return false;
+        const number = Number(value);
+        return Number.isSafeInteger(number) && number >= 0 && number <= ROULETTES[name];
+      }
+
+      function validMultiplier(value) {
+        if (
+          typeof value === "boolean" ||
+          value === null ||
+          value === undefined ||
+          value === ""
+        ) {
+          return false;
+        }
+        if (typeof value === "string" && !/^(10|[1-9])$/.test(value.trim())) {
+          return false;
+        }
+        const num = typeof value === "number" ? value : Number(value);
+        return (
+          Number.isSafeInteger(num) && num >= MIN_MULTIPLIER && num <= MAX_MULTIPLIER
+        );
+      }
+
+      function normalizeMultiplier(value) {
+        if (validMultiplier(value)) {
+          return typeof value === "number" ? value : Number(value);
+        }
+        return DEFAULT_MULTIPLIER;
+      }
+
+      function getDefaultMultiplierInputValue() {
+        const input = $("multiplier");
+        return input ? normalizeMultiplier(input.value) : DEFAULT_MULTIPLIER;
+      }
+
+      function renderSelectedMultipliers() {
+        const container = $("selectedMultipliers");
+        if (!container) return;
+
+        const fragment = document.createDocumentFragment();
+        for (const num of state.selected) {
+          const mult = normalizeMultiplier(
+            state.selectedMultipliers.get(num) ?? getDefaultMultiplierInputValue()
+          );
+          state.selectedMultipliers.set(num, mult);
+
+          const chip = document.createElement("div");
+          chip.className = "multiplier-chip";
+
+          const label = document.createElement("span");
+          label.textContent = `N.º ${num} (x):`;
+
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = String(MIN_MULTIPLIER);
+          input.max = String(MAX_MULTIPLIER);
+          input.step = "1";
+          input.value = String(mult);
+          input.setAttribute("aria-label", `Multiplicador para número ${num}`);
+
+          input.addEventListener("change", () => {
+            const cleaned = normalizeMultiplier(input.value);
+            input.value = String(cleaned);
+            state.selectedMultipliers.set(num, cleaned);
+          });
+
+          chip.append(label, input);
+          fragment.append(chip);
+        }
+
+        container.replaceChildren(fragment);
+      }
+
+      function clearSelectedButtons() {
+        state.selected.clear();
+        state.selectedMultipliers.clear();
+        const buttons = $("numberGrid").querySelectorAll(
+          '.number[aria-pressed="true"]'
+        );
+        for (const button of buttons) {
+          button.classList.remove("selected");
+          button.setAttribute("aria-pressed", "false");
+        }
+        renderSelectedMultipliers();
+      }
+
+      function clearSelection() {
+        clearSelectedButtons();
+        announce("Selección vaciada.");
+      }
+
+      function formatNumberWithMultiplier(num, mult) {
+        const cleanMult = normalizeMultiplier(mult);
+        return cleanMult > 1 ? `${num} (x${cleanMult})` : `${num}`;
+      }
+
+      function addRoulette() {
+        const name = $("roulette").value;
+        const numbers = [...new Set([...state.selected].map(v => String(v).trim()))];
+
+        if (!validRoulette(name)) {
+          announce("Ruleta no válida.");
+          return;
+        }
+
+        if (numbers.length === 0) {
+          announce("Selecciona al menos un número.");
+          return;
+        }
+
+        if (!numbers.every(value => validNumber(name, value))) {
+          announce("La selección contiene números no válidos.");
+          return;
+        }
+
+        const multipliers = {};
+        for (const num of numbers) {
+          multipliers[num] = normalizeMultiplier(
+            state.selectedMultipliers.get(num) ?? getDefaultMultiplierInputValue()
+          );
+        }
+
+        const existing = state.currentPlay.find(item => item.name === name);
+
+        if (existing) {
+          const prevMults =
+            existing.multipliers && typeof existing.multipliers === "object"
+              ? existing.multipliers
+              : {};
+          existing.numbers = [...new Set([...existing.numbers, ...numbers])];
+          existing.multipliers = { ...prevMults, ...multipliers };
+        } else {
+          state.currentPlay.push({ name, numbers, multipliers });
+        }
+
+        clearSelectedButtons();
+        render();
+        announce("Selección agregada a la jugada actual.");
+      }
+
+      function buildPlaysFingerprint(savedPlays, currentPlay) {
+        const saved = Array.isArray(savedPlays) ? savedPlays : [];
+        const current = Array.isArray(currentPlay) ? currentPlay : [];
+        const lastSaved = saved.length > 0 ? saved[saved.length - 1] : null;
+        const lastSavedLen = Array.isArray(lastSaved) ? lastSaved.length : 0;
+        const lastEntry = lastSavedLen > 0 ? lastSaved[lastSavedLen - 1] : null;
+        const lastEntryNums = Array.isArray(lastEntry?.numbers)
+          ? lastEntry.numbers
+              .map(n => `${n}:${normalizeMultiplier(lastEntry?.multipliers?.[n])}`)
+              .join(",")
+          : "";
+
+        const lastCurrent = current.length > 0 ? current[current.length - 1] : null;
+        const lastCurrentNums = Array.isArray(lastCurrent?.numbers)
+          ? lastCurrent.numbers
+              .map(n => `${n}:${normalizeMultiplier(lastCurrent?.multipliers?.[n])}`)
+              .join(",")
+          : "";
+
+        return `${saved.length}|${lastSavedLen}|${lastEntry?.name || ""}:${lastEntryNums}|${current.length}|${lastCurrent?.name || ""}:${lastCurrentNums}`;
+      }
+
+      function buildStatsFingerprint(validPlays) {
+        let entryCount = 0;
+        let tokenCount = 0;
+        for (const play of validPlays) {
+          entryCount += play.length;
+          for (const entry of play) {
+            tokenCount += entry.numbers.length;
+          }
+        }
+        const lastPlay =
+          validPlays.length > 0 ? validPlays[validPlays.length - 1] : null;
+        const lastEntry =
+          lastPlay && lastPlay.length > 0 ? lastPlay[lastPlay.length - 1] : null;
+        const tail = lastEntry
+          ? `${lastEntry.name}:${lastEntry.numbers.map(n => `${n}:${normalizeMultiplier(lastEntry?.multipliers?.[n])}`).join(",")}`
+          : "";
+        return `${validPlays.length}|${entryCount}|${tokenCount}|${tail}`;
+      }
+
+      function sanitizePlayEntry(entry) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+          return null;
+        }
+
+        const roulette = typeof entry.name === "string" ? entry.name.trim() : "";
+        if (!validRoulette(roulette)) {
+          return null;
+        }
+
+        const rawNumbers = Array.isArray(entry.numbers) ? entry.numbers : [];
+        const rawMultipliers =
+          entry.multipliers &&
+          typeof entry.multipliers === "object" &&
+          !Array.isArray(entry.multipliers)
+            ? entry.multipliers
+            : {};
+
+        const seen = new Set();
+        const validNumbers = [];
+        const cleanMultipliers = {};
+
+        for (const num of rawNumbers) {
+          const token = typeof num === "string" ? num.trim() : "";
+          if (seen.has(token)) {
+            continue;
+          }
+          if (!validNumber(roulette, token)) {
+            continue;
+          }
+          seen.add(token);
+          validNumbers.push(token);
+          cleanMultipliers[token] = normalizeMultiplier(rawMultipliers[token]);
+        }
+
+        if (validNumbers.length === 0) {
+          return null;
+        }
+
+        return {
+          name: roulette,
+          numbers: validNumbers,
+          multipliers: cleanMultipliers
+        };
+      }
+
+      function getSanitizedSavedPlays(plays) {
+        if (!Array.isArray(plays)) {
+          return [];
+        }
+
+        const cleanPlays = [];
+        for (const play of plays) {
+          if (!Array.isArray(play)) {
+            continue;
+          }
+          const cleanEntries = [];
+          for (const entry of play) {
+            const clean = sanitizePlayEntry(entry);
+            if (clean) {
+              cleanEntries.push(clean);
+            }
+          }
+          if (cleanEntries.length > 0) {
+            cleanPlays.push(cleanEntries);
+          }
+        }
+        return cleanPlays;
+      }
+
+      function renderEntry(entry, playIndex = -1) {
+        const clean = sanitizePlayEntry(entry);
+        if (!clean) {
+          return null;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "roulette-entry";
+
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = clean.name;
+
+        const formattedNums = clean.numbers.map(num =>
+          formatNumberWithMultiplier(num, clean.multipliers?.[num])
+        );
+
+        const nums = document.createElement("span");
+        nums.textContent = ` (${formattedNums.join(", ")})`;
+
+        info.append(title, nums);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "danger";
+        removeBtn.textContent = "Eliminar ruleta";
+        removeBtn.setAttribute("aria-label", `Eliminar ruleta ${clean.name}`);
+        removeBtn.addEventListener("click", () => {
+          removeRoulette(playIndex, clean.name);
+        });
+
+        wrapper.append(info, removeBtn);
+        return wrapper;
+      }
+
+      function renderStats(plays = state.plays) {
+        const validPlays = getSanitizedSavedPlays(plays);
+        const fingerprint = buildStatsFingerprint(validPlays);
+
+        if (fingerprint === lastStatsFingerprint) {
+          return;
+        }
+        lastStatsFingerprint = fingerprint;
+
+        const counts = new Map();
+        let rouletteTotal = 0;
+        let numberTotal = 0;
+
+        for (const play of validPlays) {
+          rouletteTotal += play.length;
+          for (const entry of play) {
+            const uniqueNums = [...new Set(entry.numbers)];
+            numberTotal += uniqueNums.length;
+            for (const num of uniqueNums) {
+              counts.set(num, (counts.get(num) || 0) + 1);
+            }
+          }
+        }
+
+        $("playCount").textContent = String(validPlays.length);
+        $("rouletteCount").textContent = String(rouletteTotal);
+        $("numberCount").textContent = String(numberTotal);
+
+        const freqContainer = $("frequencies");
+        const freqFragment = document.createDocumentFragment();
+
+        if (counts.size === 0) {
+          freqContainer.className = "muted";
+          freqContainer.textContent = "Sin datos todavía.";
+          return;
+        }
+
+        freqContainer.className = "";
+        const sorted = Array.from(counts.entries())
+          .sort((a, b) => {
+            if (b[1] !== a[1]) {
+              return b[1] - a[1];
+            }
+            return a[0].localeCompare(b[0], "es", { numeric: true });
+          })
+          .slice(0, 10);
+
+        for (const [num, count] of sorted) {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.textContent = `${num}: ${count}`;
+          freqFragment.append(tag);
+        }
+
+        freqContainer.replaceChildren(freqFragment);
+      }
+
+      function renderPlays(savedPlays, currentPlay) {
+        const fingerprint = buildPlaysFingerprint(savedPlays, currentPlay);
+        if (fingerprint === lastPlaysFingerprint) {
+          return;
+        }
+        lastPlaysFingerprint = fingerprint;
+
+        const container = $("plays");
+        const fragment = document.createDocumentFragment();
+
+        const validSavedPlays = savedPlays
+          .map((play, index) => ({ play, index }))
+          .filter(({ play }) => Array.isArray(play));
+
+        const hasCurrentEntries = currentPlay.length > 0;
+
+        if (validSavedPlays.length === 0 && !hasCurrentEntries) {
+          const empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "Todavía no hay jugadas registradas.";
+          fragment.append(empty);
+          container.replaceChildren(fragment);
+          return;
+        }
+
+        for (const { play, index } of validSavedPlays) {
+          const section = document.createElement("section");
+          section.className = "play";
+
+          const heading = document.createElement("h3");
+          heading.textContent = `Jugada ${index + 1}`;
+          section.append(heading);
+
+          for (const item of play) {
+            const node = renderEntry(item, index);
+            if (node) {
+              section.append(node);
+            }
+          }
+
+          const remove = document.createElement("button");
+          remove.className = "danger";
+          remove.type = "button";
+          remove.textContent = "Eliminar jugada";
+          remove.addEventListener("click", () => removePlay(index));
+          section.append(remove);
+
+          fragment.append(section);
+        }
+
+        if (hasCurrentEntries) {
+          const section = document.createElement("section");
+          section.className = "play";
+
+          const heading = document.createElement("h3");
+          heading.textContent = "Jugada actual (sin guardar)";
+          section.append(heading);
+
+          for (const item of currentPlay) {
+            const node = renderEntry(item, -1);
+            if (node) {
+              section.append(node);
+            }
+          }
+
+          fragment.append(section);
+        }
+
+        container.replaceChildren(fragment);
+      }
+
+      function render() {
+        const savedPlays = Array.isArray(state.plays) ? state.plays : [];
+        const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
+
+        renderPlays(savedPlays, currentPlay);
+        renderStats(savedPlays);
+      }
+
+      function announce(message) {
+        $("status").textContent = message;
+      }
+
+      function initialize() {
+        const selector = $("roulette");
+
+        for (const name of Object.keys(ROULETTES)) {
+          const option = document.createElement("option");
+          option.value = name;
+          option.textContent = name;
+          selector.append(option);
+        }
+
+        const multInput = $("multiplier");
+        if (multInput) {
+          multInput.addEventListener("change", () => {
+            const cleaned = normalizeMultiplier(multInput.value);
+            multInput.value = String(cleaned);
+            for (const num of state.selected) {
+              state.selectedMultipliers.set(num, cleaned);
+            }
+            renderSelectedMultipliers();
+          });
+        }
+
+        selector.addEventListener("change", renderNumbers);
+        $("addRoulette").addEventListener("click", addRoulette);
+        $("clearSelection").addEventListener("click", clearSelection);
+        $("newPlay").addEventListener("click", createPlay);
+        $("copy").addEventListener("click", copyRecords);
+        $("clearAll").addEventListener("click", clearAll);
+
+        renderNumbers();
+        render();
+      }
+
+      function renderNumbers() {
+        const name = $("roulette").value;
+        const maxVal = ROULETTES[name];
+        const grid = $("numberGrid");
+
+        $("rangeInfo").textContent = `Números disponibles: 00, 0 y del 1 al ${maxVal}.`;
+
+        state.selected.clear();
+        state.selectedMultipliers.clear();
+        renderSelectedMultipliers();
+
+        if (lastRenderedMax === maxVal && grid.children.length > 0) {
+          for (const button of grid.children) {
+            button.classList.remove("selected");
+            button.setAttribute("aria-pressed", "false");
+          }
+          return;
+        }
+
+        lastRenderedMax = maxVal;
+        const fragment = document.createDocumentFragment();
+
+        const values = ["00", "0"];
+        for (let i = 1; i <= maxVal; i++) {
+          values.push(String(i));
+        }
+
+        for (const value of values) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "number" + (value === "00" ? " zerozero" : "");
+          button.textContent = value;
+          button.dataset.value = value;
+          button.setAttribute("aria-pressed", "false");
+          button.setAttribute("aria-label", `Número ${value}`);
+
+          button.addEventListener("click", () => {
+            if (state.selected.has(value)) {
+              state.selected.delete(value);
+              state.selectedMultipliers.delete(value);
+              button.classList.remove("selected");
+              button.setAttribute("aria-pressed", "false");
+            } else {
+              state.selected.add(value);
+              state.selectedMultipliers.set(value, getDefaultMultiplierInputValue());
+              button.classList.add("selected");
+              button.setAttribute("aria-pressed", "true");
+            }
+            renderSelectedMultipliers();
+          });
+
+          fragment.append(button);
+        }
+
+        grid.replaceChildren(fragment);
+      }
+
+      function createPlay() {
+        if (!Array.isArray(state.plays)) {
+          announce("No se pudieron validar los registros existentes.");
+          return;
+        }
+
+        if (state.plays.length >= 100) {
+          announce("Se alcanzó el límite de 100 jugadas.");
+          return;
+        }
+
+        if (!Array.isArray(state.currentPlay) || state.currentPlay.length === 0) {
+          announce("Agrega una selección antes de crear una jugada.");
+          return;
+        }
+
+        const nombresUnicos = new Set(
+          state.currentPlay
+            .filter(
+              item => item !== null && typeof item === "object" && !Array.isArray(item)
+            )
+            .map(item => item.name)
+        );
+
+        const jugadaValida =
+          nombresUnicos.size === state.currentPlay.length &&
+          state.currentPlay.every(item => {
+            if (
+              item === null ||
+              typeof item !== "object" ||
+              Array.isArray(item) ||
+              !validRoulette(item.name) ||
+              !Array.isArray(item.numbers) ||
+              item.numbers.length === 0 ||
+              !item.numbers.every(number => validNumber(item.name, number)) ||
+              new Set(item.numbers).size !== item.numbers.length
+            ) {
+              return false;
+            }
+            if (item.multipliers !== undefined) {
+              if (
+                item.multipliers === null ||
+                typeof item.multipliers !== "object" ||
+                Array.isArray(item.multipliers)
+              ) {
+                return false;
+              }
+              for (const num of item.numbers) {
+                if (
+                  Object.hasOwn(item.multipliers, num) &&
+                  !validMultiplier(item.multipliers[num])
+                ) {
+                  return false;
+                }
+              }
+            }
+            return true;
+          });
+
+        if (!jugadaValida) {
+          announce(
+            "La jugada contiene datos inválidos, multiplicadores fuera de rango o números duplicados. Revisa la selección."
+          );
+          return;
+        }
+
+        const nuevaJugada = state.currentPlay.map(item => {
+          const cleanMults = {};
+          for (const num of item.numbers) {
+            cleanMults[num] = normalizeMultiplier(item.multipliers?.[num]);
+          }
+          return {
+            name: item.name,
+            numbers: [...item.numbers],
+            multipliers: cleanMults
+          };
+        });
+
+        state.plays.push(nuevaJugada);
+        state.currentPlay = [];
+
+        render();
+        announce("Nueva jugada creada.");
+      }
+
+      function removeRoulette(playIndex, rouletteName) {
+        if (playIndex === -1) {
+          if (!Array.isArray(state.currentPlay)) {
+            return;
+          }
+          state.currentPlay = state.currentPlay.filter(
+            item => item && item.name !== rouletteName
+          );
+          render();
+          return;
+        }
+
+        if (!Array.isArray(state.plays)) {
+          return;
+        }
+
+        if (
+          !Number.isSafeInteger(playIndex) ||
+          playIndex < 0 ||
+          playIndex >= state.plays.length ||
+          !Array.isArray(state.plays[playIndex])
+        ) {
+          return;
+        }
+
+        state.plays[playIndex] = state.plays[playIndex].filter(
+          item => item && item.name !== rouletteName
+        );
+
+        if (state.plays[playIndex].length === 0) {
+          state.plays.splice(playIndex, 1);
+        }
+
+        render();
+      }
+
+      function removePlay(index) {
+        if (!Array.isArray(state.plays)) {
+          return;
+        }
+
+        if (!Number.isSafeInteger(index) || index < 0 || index >= state.plays.length) {
+          return;
+        }
+
+        state.plays.splice(index, 1);
+        render();
+      }
+
+      function allPlays() {
+        const savedPlays = Array.isArray(state.plays) ? state.plays : [];
+        const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
+        return [...savedPlays, ...(currentPlay.length ? [currentPlay] : [])];
+      }
+
+      function exportText() {
+        const lines = [];
+        const savedPlays = Array.isArray(state.plays) ? state.plays : [];
+
+        savedPlays.forEach((play, index) => {
+          if (!Array.isArray(play)) {
+            return;
+          }
+
+          const validItems = play.map(item => sanitizePlayEntry(item)).filter(Boolean);
+
+          if (validItems.length === 0) {
+            return;
+          }
+
+          lines.push(`Jugada ${index + 1}`);
+
+          validItems.forEach(item => {
+            const formatted = item.numbers.map(num =>
+              formatNumberWithMultiplier(num, item.multipliers?.[num])
+            );
+            lines.push(`${item.name}: ${formatted.join(", ")}`);
+          });
+
+          lines.push("");
+        });
+
+        const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
+        const validCurrentItems = currentPlay
+          .map(item => sanitizePlayEntry(item))
+          .filter(Boolean);
+
+        if (validCurrentItems.length > 0) {
+          lines.push("Jugada actual (sin guardar)");
+
+          validCurrentItems.forEach(item => {
+            const formatted = item.numbers.map(num =>
+              formatNumberWithMultiplier(num, item.multipliers?.[num])
+            );
+            lines.push(`${item.name}: ${formatted.join(", ")}`);
+          });
+
+          lines.push("");
+        }
+
+        return lines.join("\n");
+      }
+
+      async function copyRecords() {
+        const text = exportText();
+
+        if (!text.trim()) {
+          announce("No hay registros para copiar.");
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(text);
+          announce("Registro copiado.");
+        } catch {
+          announce(
+            "No se pudo copiar automáticamente. Comprueba los permisos del navegador."
+          );
+        }
+      }
+
+      function clearAll() {
+        if (!confirm("¿Seguro que deseas eliminar todos los registros?")) return;
+
+        state.plays = [];
+        state.currentPlay = [];
+        state.selected.clear();
+        state.selectedMultipliers.clear();
+        resetRenderFingerprints();
+        renderNumbers();
+        render();
+        announce("Todos los registros fueron eliminados.");
+      }
+
+      initialize();
+
+      window.state = state;
+      window.render = render;
+      window.renderStats = renderStats;
+      window.resetRenderFingerprints = resetRenderFingerprints;
+      window.removePlay = removePlay;
+      window.removeRoulette = removeRoulette;
+      window.exportText = exportText;
+      window.copyRecords = copyRecords;
+      window.validRoulette = validRoulette;
+      window.validNumber = validNumber;
+      window.validMultiplier = validMultiplier;
+      window.normalizeMultiplier = normalizeMultiplier;
+    </script>
+  </body>
+</html>
