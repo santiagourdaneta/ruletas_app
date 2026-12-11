@@ -459,9 +459,9 @@
         announce("Selección vaciada.");
       }
 
-      function formatNumberWithMultiplier(num, mult) {
+      function formatNumberWithMultiplier(num, mult, alwaysShow = false) {
         const cleanMult = normalizeMultiplier(mult);
-        return cleanMult > 1 ? `${num} (x${cleanMult})` : `${num}`;
+        return alwaysShow || cleanMult > 1 ? `${num} (x${cleanMult})` : `${num}`;
       }
 
       function addRoulette() {
@@ -1027,49 +1027,28 @@
       function exportText() {
         const lines = [];
         const savedPlays = Array.isArray(state.plays) ? state.plays : [];
-
-        savedPlays.forEach((play, index) => {
-          if (!Array.isArray(play)) {
-            return;
-          }
-
-          const validItems = play.map(item => sanitizePlayEntry(item)).filter(Boolean);
-
-          if (validItems.length === 0) {
-            return;
-          }
-
-          lines.push(`Jugada ${index + 1}`);
-
-          validItems.forEach(item => {
-            const formatted = item.numbers.map(num =>
-              formatNumberWithMultiplier(num, item.multipliers?.[num])
-            );
-            lines.push(`${item.name}: ${formatted.join(", ")}`);
-          });
-
-          lines.push("");
-        });
-
         const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
-        const validCurrentItems = currentPlay
-          .map(item => sanitizePlayEntry(item))
-          .filter(Boolean);
 
-        if (validCurrentItems.length > 0) {
-          lines.push("Jugada actual (sin guardar)");
+        const allGroups = [
+          ...savedPlays.filter(Array.isArray),
+          ...(currentPlay.length > 0 ? [currentPlay] : [])
+        ];
 
-          validCurrentItems.forEach(item => {
+        for (const play of allGroups) {
+          const validItems = play.map(item => sanitizePlayEntry(item)).filter(Boolean);
+          for (const item of validItems) {
             const formatted = item.numbers.map(num =>
-              formatNumberWithMultiplier(num, item.multipliers?.[num])
+              formatNumberWithMultiplier(num, item.multipliers?.[num], true)
             );
             lines.push(`${item.name}: ${formatted.join(", ")}`);
-          });
-
-          lines.push("");
+          }
         }
 
-        return lines.join("\n");
+        if (lines.length === 0) {
+          return "";
+        }
+
+        return ["Hazme esta jugada, por favor", "", ...lines].join("\n");
       }
 
       async function copyRecords() {

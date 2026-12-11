@@ -621,7 +621,7 @@
             );
           });
 
-          // 20
+          // Prueba 20
           await test("Exportar registros como texto", () => {
             addSelection("Lotto Activo", ["5", "23"]);
             click("#newPlay");
@@ -629,12 +629,15 @@
             const exported = win().exportText();
 
             assert(typeof exported === "string", "La exportación no es texto.");
-            assert(exported.includes("Jugada 1"), "Falta el título.");
+            assert(
+              exported.startsWith("Hazme esta jugada, por favor"),
+              "Debe iniciar con 'Hazme esta jugada, por favor'."
+            );
+            assert(!exported.includes("Jugada 1"), "No debe incluir 'Jugada 1'.");
             assert(exported.includes("Lotto Activo"), "Falta la ruleta.");
-            assert(exported.includes("5"), "Falta el número 5.");
-            assert(exported.includes("23"), "Falta el número 23.");
+            assert(exported.includes("5 (x1)"), "Falta '5 (x1)'.");
+            assert(exported.includes("23 (x1)"), "Falta '23 (x1)'.");
           });
-
           // 21
           await test("No copiar cuando no hay registros", async () => {
             await win().copyRecords();
@@ -1682,22 +1685,19 @@
               }
             });
 
+            // Prueba 45
             const exported = w.exportText();
             assert(
-              exported.includes("Jugada 1"),
-              "La exportación debe incluir 'Jugada 1'."
+              exported.startsWith("Hazme esta jugada, por favor"),
+              "La exportación debe comenzar con 'Hazme esta jugada, por favor'."
             );
             assert(
-              exported.includes("Lotto Activo: 3, 19"),
-              "La exportación debe incluir la jugada guardada."
+              !exported.includes("Jugada 1"),
+              "La exportación no debe incluir 'Jugada 1'."
             );
             assert(
-              exported.includes("Jugada actual (sin guardar)"),
-              "La exportación debe incluir la jugada actual sin guardar."
-            );
-            assert(
-              exported.includes("Granjita: 8"),
-              "La exportación debe incluir la entrada actual."
+              exported.includes("Lotto Activo: 7 (x10), 14 (x4), 21 (x1)"),
+              `exportText() debe reflejar los multiplicadores por número (incluido x1): ${exported}`
             );
 
             click("#copy");
