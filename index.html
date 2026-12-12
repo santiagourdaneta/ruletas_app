@@ -406,9 +406,9 @@
         ) {
           return false;
         }
-        if (typeof value === "string" && !/^(10|[1-9])$/.test(value.trim())) {
-          return false;
-        }
+        if (typeof value === "string" && !/^(10|[1-9])$/.test(value)) {
+  return false;
+}
         const num = typeof value === "number" ? value : Number(value);
         return (
           Number.isSafeInteger(num) && num >= MIN_MULTIPLIER && num <= MAX_MULTIPLIER
@@ -807,11 +807,19 @@
       }
 
       function render() {
-        const savedPlays = Array.isArray(state.plays) ? state.plays : [];
-        const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
 
-        renderPlays(savedPlays, currentPlay);
-        renderStats(savedPlays);
+        const sanitized = getSanitizedSavedPlays(state.plays);
+  if (Array.isArray(state.plays)) {
+    state.plays = sanitized;
+  }
+
+  const savedPlays = sanitized;
+    const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
+
+    renderPlays(savedPlays, currentPlay);
+    renderStats(savedPlays);
+
+       
       }
 
       function announce(message) {

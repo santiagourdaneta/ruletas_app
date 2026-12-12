@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Suite de Pruebas — Creador de jugadas para loterías de animalitos online</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101114;
+        --panel: #1b1d22;
+        --panel2: #252830;
+        --text: #f3f3f3;
+        --muted: #a5a8b1;
+        --ok: #217a53;
+        --fail: #a62b38;
+        --border: #363943;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 20px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 Arial, sans-serif;
+      }
+
+      main {
+        max-width: 1100px;
+        margin: auto;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        margin: 14px 0;
+      }
+
+      button {
+        font: inherit;
+        border: 0;
+        border-radius: 7px;
+        padding: 10px 16px;
+        background: #d02b38;
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      .summary {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+
+      .badge {
+        padding: 6px 12px;
+        border-radius: 6px;
+        background: var(--panel2);
+        border: 1px solid var(--border);
+      }
+
+      .badge.ok {
+        border-color: var(--ok);
+      }
+
+      .badge.fail {
+        border-color: var(--fail);
+      }
+
+      .test-item {
+        padding: 10px 12px;
+        margin: 8px 0;
+        border-radius: 7px;
+        background: var(--panel2);
+        border-left: 4px solid var(--muted);
+      }
+
+      .test-item.pass {
+        border-left-color: #36b37e;
+      }
+
+      .test-item.fail {
+        border-left-color: #ff5666;
+      }
+
+      .error-detail {
+        margin-top: 6px;
+        color: #ff9aa4;
+        font-family: monospace;
+        white-space: pre-wrap;
+      }
+
+      iframe {
+        width: 100%;
+        height: 520px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Suite de Pruebas — ruletas_app</h1>
+      <p class="muted">
+        Ejecuta pruebas unitarias, E2E, edge cases y corner cases contra <code>../index.html</code>.
+      </p>
+
+      <section class="panel">
+        <button id="runBtn" type="button">Ejecutar las pruebas</button>
+        <div id="summary" class="summary"></div>
+        <div id="results"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Vista de aplicación bajo prueba</h2>
+        <iframe id="appFrame" src="../index.html" title="Aplicación bajo prueba"></iframe>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+
+      const frame = document.getElementById("appFrame");
+      const resultsEl = document.getElementById("results");
+      const summaryEl = document.getElementById("summary");
+
+      const win = () => frame.contentWindow;
+      const doc = () => frame.contentDocument;
+
+      function assert(condition, message) {
+        if (!condition) {
+          throw new Error(message || "Aserción fallida.");
+        }
+      }
+
+      function resetAppState() {
+        const w = win();
+        const d = doc();
+        w.state.plays = [];
+        w.state.currentPlay = [];
+        w.state.selected.clear();
+        w.state.selectedMultipliers.clear();
+        w.resetRenderFingerprints();
+        d.getElementById("multiplier").value = "1";
+        d.getElementById("roulette").value = "Lotto Activo";
+        w.renderNumbers();
+        w.render();
+        d.getElementById("status").textContent = "";
+      }
+
+      function waitForFrameLoad() {
+        return new Promise(resolve => {
+          if (frame.contentDocument && frame.contentDocument.readyState === "complete" && frame.contentWindow.state) {
+            resolve();
+            return;
+          }
+          frame.addEventListener("load", () => resolve(), { once: true });
+        });
+      }
+
+      function selectRoulette(name) {
+        const d = doc();
+        const sel = d.getElementById("roulette");
+        sel.value = name;
+        sel.dispatchEvent(new (win().Event)("change", { bubbles: true }));
+      }
+
+      function selectNumber(value) {
+        const d = doc();
+        const btn = d.querySelector(`#numberGrid button[data-value="${value}"]`);
+        assert(btn, `No se encontró el botón del número ${value}`);
+        btn.click();
+      }
+
+      function click(selector) {
+        const d = doc();
+        const el = d.querySelector(selector);
+        assert(el, `No se encontró el selector ${selector}`);
+        el.click();
+      }
+
+      function addSelection(rouletteName, numbers) {
+        selectRoulette(rouletteName);
+        for (const n of numbers) {
+          selectNumber(String(n));
+        }
+        click("#addRoulette");
+      }
+
+      async function runTests() {
+        await waitForFrameLoad();
+        resultsEl.replaceChildren();
+
+        const tests = [];
+        const register = (name, fn) => tests.push({ name, fn });
+
+        // --- Pruebas base y exportación WhatsApp ---
+        register("Unitaria: validMultiplier() y normalizeMultiplier() en rango 1..10", () => {
+          const w = win();
+          for (let m = 1; m <= 10; m++) {
+            assert(w.validMultiplier(m) === true, `Debe aceptar ${m}`);
+            assert(w.validMultiplier(String(m)) === true, `Debe aceptar "${m}"`);
+            assert(w.normalizeMultiplier(m) === m, `Debe normalizar a ${m}`);
+          }
+          assert(w.validMultiplier(0) === false, "0 no es válido");
+          assert(w.validMultiplier(11) === false, "11 no es válido");
+          assert(w.normalizeMultiplier(11) === 1, "11 debe normalizar a 1");
+        });
+
+        register("Exportación WhatsApp incluye encabezado exacto y (x1) por defecto", () => {
+          const w = win();
+          addSelection("Lotto Activo", ["5", "23"]);
+          click("#newPlay");
+
+          const exported = w.exportText();
+          assert(typeof exported === "string", "La exportación debe ser texto.");
+          assert(
+            exported.startsWith("Hazme esta jugada, por favor"),
+            "Debe iniciar con 'Hazme esta jugada, por favor'."
+          );
+          assert(!exported.includes("Jugada 1"), "No debe incluir 'Jugada 1'.");
+          assert(exported.includes("Lotto Activo"), "Debe incluir la ruleta.");
+          assert(exported.includes("5 (x1)"), "Debe incluir '5 (x1)'.");
+          assert(exported.includes("23 (x1)"), "Debe incluir '23 (x1)'.");
+        });
+
+        register("E2E: multiplicadores individuales 1..10 por número y exportación", () => {
+          const w = win();
+          const d = doc();
+
+          selectRoulette("Lotto Activo");
+          selectNumber("7");
+          selectNumber("14");
+          selectNumber("21");
+
+          const mult7 = d.querySelector('input[aria-label="Multiplicador para número 7"]');
+          const mult14 = d.querySelector('input[aria-label="Multiplicador para número 14"]');
+          const mult21 = d.querySelector('input[aria-label="Multiplicador para número 21"]');
+
+          assert(mult7 && mult14 && mult21, "Deben existir inputs de multiplicador.");
+
+          mult7.value = "10";
+          mult7.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+          mult14.value = "4";
+          mult14.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+          mult21.value = "15";
+          mult21.dispatchEvent(new w.Event("change", { bubbles: true }));
+          assert(mult21.value === "1", "Valor fuera de 1..10 debe normalizarse a 1.");
+
+          click("#addRoulette");
+          click("#newPlay");
+
+          const entry = w.state.plays[0]?.[0];
+          assert(entry.multipliers["7"] === 10, "Número 7 debe tener x10.");
+          assert(entry.multipliers["14"] === 4, "Número 14 debe tener x4.");
+          assert(entry.multipliers["21"] === 1, "Número 21 debe tener x1.");
+
+          const exported = w.exportText();
+          assert(
+            exported.startsWith("Hazme esta jugada, por favor"),
+            "Debe comenzar con 'Hazme esta jugada, por favor'."
+          );
+          assert(!exported.includes("Jugada 1"), "No debe incluir 'Jugada 1'.");
+          assert(
+            exported.includes("Lotto Activo: 7 (x10), 14 (x4), 21 (x1)"),
+            `Exportación inesperada: ${exported}`
+          );
+        });
+
+        // --- Edge cases ---
+        register("Edge case: límites numéricos por ruleta (00, 0, max y fuera de rango)", () => {
+          const w = win();
+          assert(w.validNumber("Lotto Activo", "00") === true, "00 válido");
+          assert(w.validNumber("Lotto Activo", "0") === true, "0 válido");
+          assert(w.validNumber("Lotto Activo", "36") === true, "36 válido en Lotto Activo");
+          assert(w.validNumber("Lotto Activo", "37") === false, "37 inválido en Lotto Activo");
+          assert(w.validNumber("Selva Plus", "103") === true, "103 válido en Selva Plus");
+          assert(w.validNumber("Selva Plus", "104") === false, "104 inválido en Selva Plus");
+          assert(w.validNumber("Lotto Activo", "-1") === false, "-1 inválido");
+          assert(w.validNumber("Lotto Activo", "01") === false, "01 con cero a la izquierda inválido");
+        });
+
+        register("Edge case: multiplicadores límite y tipos no numéricos/decimales", () => {
+          const w = win();
+          const invalidSamples = [
+            -1,
+            0,
+            11,
+            100,
+            1.5,
+            "0",
+            "11",
+            "-3",
+            "2.5",
+            " 5 ",
+            "",
+            "abc",
+            null,
+            undefined,
+            true,
+            false,
+            NaN,
+            Infinity
+          ];
+          for (const sample of invalidSamples) {
+            assert(w.validMultiplier(sample) === false, `Debe rechazar ${String(sample)}`);
+            assert(w.normalizeMultiplier(sample) === 1, `Debe normalizar ${String(sample)} a 1`);
+          }
+          assert(w.validMultiplier(1) === true && w.normalizeMultiplier(1) === 1, "1 es válido");
+          assert(w.validMultiplier(10) === true && w.normalizeMultiplier(10) === 10, "10 es válido");
+        });
+
+        register("Edge case: estado vacío y datos corruptos en estadísticas y exportación", async () => {
+          const w = win();
+          const d = doc();
+
+          assert(w.exportText() === "", "Con estado vacío exportText() debe devolver ''.");
+          await w.copyRecords();
+          assert(
+            d.getElementById("status").textContent === "No hay registros para copiar.",
+            "Debe anunciar que no hay registros para copiar."
+          );
+
+          w.state.plays = [
+            [
+              {
+                name: "Lotto Activo",
+                numbers: ["8", "8", "999", "-2"],
+                multipliers: { "8": 99 }
+              },
+              {
+                name: "Ruleta Inexistente",
+                numbers: ["1"],
+                multipliers: { "1": 2 }
+              }
+            ]
+          ];
+          w.resetRenderFingerprints();
+          w.render();
+
+          assert(w.state.plays[0][0].multipliers["8"] === 1, "Multiplicador 99 debe sanitizarse a 1.");
+          assert(
+            d.getElementById("numberCount").textContent === "1",
+            "Solo debe contar el número válido único '8'."
+          );
+        });
+
+        register("Edge case: tope máximo de 100 jugadas al invocar createPlay()", () => {
+          const w = win();
+          const d = doc();
+
+          w.state.plays = Array.from({ length: 100 }, () => [
+            { name: "Lotto Activo", numbers: ["1"], multipliers: { "1": 1 } }
+          ]);
+          addSelection("Granjita", ["2"]);
+          click("#newPlay");
+
+          assert(w.state.plays.length === 100, "No debe superar el límite de 100 jugadas.");
+          assert(
+            d.getElementById("status").textContent === "Se alcanzó el límite de 100 jugadas.",
+            "Debe informar que se alcanzó el límite de 100 jugadas."
+          );
+        });
+
+        // --- Corner cases ---
+        register("Corner case: fusión en currentPlay actualizando multiplicador y sumando 00", () => {
+          const w = win();
+          const d = doc();
+
+          selectRoulette("Lotto Activo");
+          selectNumber("7");
+          const multFirst = d.querySelector('input[aria-label="Multiplicador para número 7"]');
+          multFirst.value = "3";
+          multFirst.dispatchEvent(new w.Event("change", { bubbles: true }));
+          click("#addRoulette");
+
+          selectRoulette("Lotto Activo");
+          selectNumber("7");
+          selectNumber("00");
+          const multSecond = d.querySelector('input[aria-label="Multiplicador para número 7"]');
+          multSecond.value = "9";
+          multSecond.dispatchEvent(new w.Event("change", { bubbles: true }));
+          click("#addRoulette");
+
+          const currentEntry = w.state.currentPlay[0];
+          assert(currentEntry.numbers.length === 2, "Debe contener '7' y '00' sin duplicar '7'.");
+          assert(currentEntry.multipliers["7"] === 9, "Debe actualizar multiplicador de '7' a 9.");
+          assert(currentEntry.multipliers["00"] === 1, "Debe mantener multiplicador de '00' en 1.");
+        });
+
+        register("Corner case: cambiar de ruleta con selección y multiplicadores activos limpia estado", () => {
+          const w = win();
+          const d = doc();
+
+          selectRoulette("Selva Plus");
+          selectNumber("103");
+          const multInput = d.querySelector('input[aria-label="Multiplicador para número 103"]');
+          multInput.value = "8";
+          multInput.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+          selectRoulette("Lotto Activo");
+          assert(w.state.selected.size === 0, "state.selected debe vaciarse al cambiar de ruleta.");
+          assert(
+            w.state.selectedMultipliers.size === 0,
+            "state.selectedMultipliers debe vaciarse al cambiar de ruleta."
+          );
+          assert(
+            d.getElementById("selectedMultipliers").children.length === 0,
+            "No deben quedar chips de multiplicador huérfanos."
+          );
+        });
+
+        register("Corner case: eliminar última ruleta de una jugada con jugada actual activa y exportar", () => {
+          const w = win();
+          const d = doc();
+
+          addSelection("Lotto Activo", ["12"]);
+          click("#newPlay");
+          addSelection("Guacharo", ["44"]);
+          click("#newPlay");
+
+          addSelection("Chaima", ["19"]);
+
+          const removeBtn = d.querySelector('button[aria-label="Eliminar ruleta Guacharo"]');
+          assert(removeBtn, "Debe existir botón para eliminar Guacharo.");
+          removeBtn.click();
+
+          assert(w.state.plays.length === 1, "Eliminar la única ruleta de la jugada 2 debe quitar esa jugada.");
+          const exported = w.exportText();
+          assert(!exported.includes("Guacharo"), "No debe exportar la ruleta eliminada.");
+          assert(exported.includes("Lotto Activo: 12 (x1)"), "Debe incluir la jugada guardada restante.");
+          assert(exported.includes("Chaima: 19 (x1)"), "Debe incluir la jugada actual activa.");
+        });
+
+        register("Corner case: claves de prototipo (__proto__, constructor) bloqueadas de forma segura", () => {
+          const w = win();
+          assert(w.validRoulette("__proto__") === false, "__proto__ no es ruleta válida.");
+          assert(w.validRoulette("constructor") === false, "constructor no es ruleta válida.");
+          assert(w.validRoulette("toString") === false, "toString no es ruleta válida.");
+        });
+
+        let passed = 0;
+        let failed = 0;
+
+        for (const t of tests) {
+          resetAppState();
+          const item = document.createElement("div");
+          item.className = "test-item";
+
+          const title = document.createElement("strong");
+          title.textContent = t.name;
+          item.append(title);
+
+          try {
+            await t.fn();
+            passed += 1;
+            item.classList.add("pass");
+            const statusSpan = document.createElement("div");
+            statusSpan.textContent = "APROBADA";
+            item.append(statusSpan);
+          } catch (err) {
+            failed += 1;
+            item.classList.add("fail");
+            const statusSpan = document.createElement("div");
+            statusSpan.textContent = "FALLIDA";
+            const detail = document.createElement("div");
+            detail.className = "error-detail";
+            detail.textContent = err && err.stack ? err.stack : String(err);
+            item.append(statusSpan, detail);
+          }
+
+          resultsEl.append(item);
+        }
+
+        summaryEl.replaceChildren();
+        const totalBadge = document.createElement("span");
+        totalBadge.className = "badge";
+        totalBadge.textContent = `Total: ${tests.length}`;
+
+        const passBadge = document.createElement("span");
+        passBadge.className = "badge ok";
+        passBadge.textContent = `Aprobadas: ${passed}`;
+
+        const failBadge = document.createElement("span");
+        failBadge.className = `badge ${failed === 0 ? "ok" : "fail"}`;
+        failBadge.textContent = `Fallidas: ${failed}`;
+
+        summaryEl.append(totalBadge, passBadge, failBadge);
+      }
+
+      document.getElementById("runBtn").addEventListener("click", runTests);
+     
+    </script>
+  </body>
+</html>
