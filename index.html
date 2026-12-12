@@ -326,6 +326,21 @@
       </section>
 
       <section class="panel">
+        <h2>Cómo usar esta herramienta</h2>
+        <ol>
+          <li>
+            <strong>Elige una ruleta:</strong> Selecciona la ruleta deseada en el menú desplegable para cargar su rango numérico disponible y ajusta el multiplicador por defecto (del 1 al 10) si lo necesitas.
+          </li>
+          <li>
+            <strong>Selecciona los números y multiplicadores:</strong> Marca uno o varios números en la cuadrícula (incluyendo <code>00</code> o <code>0</code> cuando aplique), personaliza el multiplicador individual de cada número si corresponde y haz clic en <strong>Agregar selección</strong> (y luego en <strong>Crear nueva jugada</strong> para guardarla en el registro).
+          </li>
+          <li>
+            <strong>Copia los resultados para WhatsApp:</strong> Haz clic en <strong>Copiar registro</strong> para copiar el texto formateado con el encabezado <em>Hazme esta jugada, por favor</em> y cada número con su multiplicador (por ejemplo <code>(x1)</code>), luego pégalo manualmente en WhatsApp para enviarlo a la taquillera.
+          </li>
+        </ol>
+      </section>
+
+      <section class="panel">
         <h2>Estadísticas generales</h2>
         <div class="stats">
           <div class="stat">
@@ -344,6 +359,15 @@
         <h3>Números más registrados</h3>
         <div id="frequencies" class="muted">Sin datos todavía.</div>
       </section>
+
+      ection>
+                <footer class="panel">
+              <h2>Sobre el desarrollador</h2>
+              <p class="muted">
+                Desarrollado por <a href="https://github.com/santiagourdaneta">Santiago Urdaneta </a>, desarrollador de software full-stack independiente con formación en Informática, enfocado en arquitecturas web rápidas, ligeras y sin dependencias innecesarias, herramientas prácticas de automatización, registro de datos y código probado con suites automatizadas. Esta herramienta nació para agilizar el armado y envío manual de jugadas de loterías de animalitos en Venezuela sin reescribir ni repetir listas a mano.
+              </p>
+            </footer>
+
     </main>
 
     <script>
@@ -407,8 +431,8 @@
           return false;
         }
         if (typeof value === "string" && !/^(10|[1-9])$/.test(value)) {
-  return false;
-}
+          return false;
+        }
         const num = typeof value === "number" ? value : Number(value);
         return (
           Number.isSafeInteger(num) && num >= MIN_MULTIPLIER && num <= MAX_MULTIPLIER
@@ -807,19 +831,16 @@
       }
 
       function render() {
-
         const sanitized = getSanitizedSavedPlays(state.plays);
-  if (Array.isArray(state.plays)) {
-    state.plays = sanitized;
-  }
+        if (Array.isArray(state.plays)) {
+          state.plays = sanitized;
+        }
 
-  const savedPlays = sanitized;
-    const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
+        const savedPlays = sanitized;
+        const currentPlay = Array.isArray(state.currentPlay) ? state.currentPlay : [];
 
-    renderPlays(savedPlays, currentPlay);
-    renderStats(savedPlays);
-
-       
+        renderPlays(savedPlays, currentPlay);
+        renderStats(savedPlays);
       }
 
       function announce(message) {
